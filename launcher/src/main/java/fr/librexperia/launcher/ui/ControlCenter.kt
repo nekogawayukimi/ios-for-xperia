@@ -350,7 +350,7 @@ fun ControlCenter(progress: () -> Float, onClose: () -> Unit) {
                 Text(
                     "Wi-Fi, données, Bluetooth et mode avion ouvrent les réglages Android : une app ne peut pas les changer elle-même.",
                     style = Libre.type.caption, color = Color.White.copy(alpha = 0.55f), textAlign = TextAlign.Center,
-                    modifier = Modifier.fillMaxWidth().width(maxWidth),
+                    modifier = Modifier.fillMaxWidth(),
                 )
             }
         }
