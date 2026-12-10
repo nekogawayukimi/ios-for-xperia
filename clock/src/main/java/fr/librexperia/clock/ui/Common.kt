@@ -2,6 +2,7 @@ package fr.librexperia.clock.ui
 
 import androidx.activity.compose.BackHandler
 import androidx.compose.animation.AnimatedVisibility
+import androidx.compose.animation.ExperimentalAnimationApi
 import androidx.compose.animation.core.tween
 import androidx.compose.animation.fadeIn
 import androidx.compose.animation.fadeOut
@@ -260,34 +261,37 @@ fun tabBarClearance(): Dp =
 private val TabBarHeight = 92.dp
 
 /** Feuille qui monte du bas et couvre presque tout l'écran (création, réglages…). */
+@OptIn(ExperimentalAnimationApi::class)
 @Composable
 fun SheetPage(visible: Boolean, onDismiss: () -> Unit, content: @Composable ColumnScope.() -> Unit) {
-    AnimatedVisibility(visible, enter = fadeIn(tween(200)), exit = fadeOut(tween(200))) {
-        // Voile sombre : il bloque les touches vers l'écran du dessous mais ne ferme pas la feuille
-        // (comme sur iOS, on ferme par « Annuler » ou le geste retour).
-        Box(
-            Modifier
-                .fillMaxSize()
-                .background(Color.Black.copy(alpha = 0.5f))
-                .pointerInput(Unit) { awaitPointerEventScope { while (true) awaitPointerEvent().changes.forEach { it.consume() } } },
-        )
-    }
-    AnimatedVisibility(
-        visible,
-        enter = slideInVertically(tween(320)) { it },
-        exit = slideOutVertically(tween(260)) { it },
-    ) {
+    // Voile et feuille dans un même conteneur : la feuille est toujours au-dessus du voile
+    // pour l'affichage comme pour les touches.
+    AnimatedVisibility(visible, enter = fadeIn(tween(200)), exit = fadeOut(tween(260))) {
         BackHandler(onBack = onDismiss)
-        Column(
-            Modifier
-                .fillMaxSize()
-                .windowInsetsPadding(WindowInsets.statusBars)
-                .imePadding()
-                .padding(top = 10.dp)
-                .clip(RoundedCornerShape(topStart = 14.dp, topEnd = 14.dp))
-                .background(if (Libre.colors.isDark) Color(0xFF151518) else Libre.colors.background),
-            content = content,
-        )
+        Box(Modifier.fillMaxSize()) {
+            // Le voile bloque les touches vers l'écran du dessous mais ne ferme pas la feuille
+            // (comme sur iOS, on ferme par « Annuler » ou le geste retour).
+            Box(
+                Modifier
+                    .fillMaxSize()
+                    .background(Color.Black.copy(alpha = 0.5f))
+                    .pointerInput(Unit) { awaitPointerEventScope { while (true) awaitPointerEvent().changes.forEach { it.consume() } } },
+            )
+            Column(
+                Modifier
+                    .animateEnterExit(
+                        enter = slideInVertically(tween(320)) { it },
+                        exit = slideOutVertically(tween(260)) { it },
+                    )
+                    .fillMaxSize()
+                    .windowInsetsPadding(WindowInsets.statusBars)
+                    .imePadding()
+                    .padding(top = 10.dp)
+                    .clip(RoundedCornerShape(topStart = 14.dp, topEnd = 14.dp))
+                    .background(if (Libre.colors.isDark) Color(0xFF151518) else Libre.colors.background),
+                content = content,
+            )
+        }
     }
 }
 
