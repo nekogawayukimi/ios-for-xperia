@@ -93,4 +93,18 @@ class ClockUiTest {
         rule.onNodeWithContentDescription("Réglages").performClick()
         rule.onNodeWithText("Volume des alarmes".uppercase()).assertExists()
     }
+
+    /** Diagnostic : quelles touches arrivent dans la feuille d'édition ? */
+    @Test fun probeSheetTouches() {
+        tab("Alarmes")
+        rule.onNodeWithContentDescription("Ajouter une alarme").performClick()
+        rule.onNodeWithContentDescription("lundi").performClick()
+        rule.waitForIdle()
+        val chip = rule.onAllNodesWithText("RÉPÉTER · LUN.").fetchSemanticsNodes().size
+        rule.onNodeWithText("Annuler").performClick()
+        rule.waitForIdle()
+        val closed = rule.onAllNodesWithText("Enregistrer").fetchSemanticsNodes().isEmpty()
+        println("DEBUG-PROBE chipClicked=$chip cancelClosed=$closed")
+        rule.onNodeWithText("Minuteurs").assertExists()
+    }
 }
