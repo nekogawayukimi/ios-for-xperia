@@ -19,6 +19,8 @@ class LibreLauncherApp : Application() {
         private set
     lateinit var wallpapers: WallpaperRepository
         private set
+    lateinit var widgets: fr.librexperia.launcher.widgets.WidgetHost
+        private set
 
     override fun onCreate() {
         super.onCreate()
@@ -28,6 +30,7 @@ class LibreLauncherApp : Application() {
         icons = IconCache(this, apps)
         layout = LayoutStore(this, apps, settings)
         wallpapers = WallpaperRepository(this)
+        widgets = fr.librexperia.launcher.widgets.WidgetHost(this)
     }
 
     companion object {
