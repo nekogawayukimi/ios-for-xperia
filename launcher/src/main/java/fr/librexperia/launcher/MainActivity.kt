@@ -33,6 +33,7 @@ import kotlinx.coroutines.launch
 class MainActivity : ComponentActivity() {
     private val events = MutableSharedFlow<HomeEvent>(extraBufferCapacity = 8)
     private var stopped = false
+    private lateinit var widgetController: fr.librexperia.launcher.widgets.WidgetController
 
     override fun onCreate(savedInstanceState: Bundle?) {
         enableEdgeToEdge(
@@ -41,6 +42,12 @@ class MainActivity : ComponentActivity() {
         )
         super.onCreate(savedInstanceState)
         val app = LibreLauncherApp.instance
+        widgetController = fr.librexperia.launcher.widgets.WidgetController(this)
+        // Libère les widgets alloués mais jamais posés (ajout interrompu).
+        lifecycleScope.launch {
+            kotlinx.coroutines.delay(3000)
+            if (app.layout.readCleanly) app.widgets.deleteOrphans(app.layout.layout.value.widgetIds())
+        }
         setContent {
             val prefs by app.settings.snapshot.collectAsState(initial = null)
             val state = remember { HomeState() }
@@ -52,7 +59,7 @@ class MainActivity : ComponentActivity() {
                     if (!p.onboardingDone) {
                         OnboardingScreen(onDone = { lifecycleScope.launch { app.settings.setOnboardingDone(true) } })
                     } else {
-                        HomeScreen(p, state, events, openSettings = {
+                        HomeScreen(p, state, events, widgetController, openSettings = {
                             startActivity(Intent(this, SettingsActivity::class.java))
                         })
                     }
@@ -84,8 +91,22 @@ class MainActivity : ComponentActivity() {
         }
     }
 
+    override fun onStart() {
+        super.onStart()
+        LibreLauncherApp.instance.widgets.startListening()
+    }
+
+    @Deprecated("Requis par AppWidgetHost.startAppWidgetConfigureActivityForResult")
+    override fun onActivityResult(requestCode: Int, resultCode: Int, data: Intent?) {
+        if (!widgetController.onActivityResult(requestCode, resultCode)) {
+            @Suppress("DEPRECATION")
+            super.onActivityResult(requestCode, resultCode, data)
+        }
+    }
+
     override fun onStop() {
         super.onStop()
+        LibreLauncherApp.instance.widgets.stopListening()
         stopped = true
     }
 

@@ -80,6 +80,7 @@ import fr.librexperia.design.rememberReduceMotion
 import fr.librexperia.launcher.LauncherActions
 import fr.librexperia.launcher.LibreLauncherApp
 import fr.librexperia.launcher.data.AppKey
+import fr.librexperia.launcher.data.GridPacker
 import fr.librexperia.launcher.data.HomeItem
 import fr.librexperia.launcher.data.HomeLayout
 import fr.librexperia.launcher.data.LauncherPrefs
@@ -106,7 +107,13 @@ internal class LongPressInfo(
 }
 
 @Composable
-fun HomeScreen(prefs: LauncherPrefs, state: HomeState, events: SharedFlow<HomeEvent>, openSettings: () -> Unit) {
+fun HomeScreen(
+    prefs: LauncherPrefs,
+    state: HomeState,
+    events: SharedFlow<HomeEvent>,
+    widgetController: fr.librexperia.launcher.widgets.WidgetController,
+    openSettings: () -> Unit,
+) {
     val app = LibreLauncherApp.instance
     val context = LocalContext.current
     val view = LocalView.current
@@ -120,6 +127,9 @@ fun HomeScreen(prefs: LauncherPrefs, state: HomeState, events: SharedFlow<HomeEv
     val badges by NotificationRepository.badges.collectAsState()
     val wallpaper by app.wallpapers.state.collectAsState()
     LaunchedEffect(prefs.wallpaper) { app.wallpapers.load(prefs.wallpaper) }
+
+    // Changement de colonnes ou de rangées : tout est remis dans la grille.
+    LaunchedEffect(prefs.columns, prefs.rows) { app.layout.update { LayoutOps.normalize(it, prefs.columns, prefs.rows) } }
 
     val dragging = state.drag != null
     val homePageCount = layout.pages.size + if (dragging) 1 else 0
@@ -248,9 +258,14 @@ fun HomeScreen(prefs: LauncherPrefs, state: HomeState, events: SharedFlow<HomeEv
     }
 
     fun startDrag(lp: LongPressInfo) {
+        // Les widgets de « Aujourd'hui » (page -2) ne se déplacent pas sur la grille.
+        if (lp.page < 0 && !lp.inDock) return
+        val isWidget = lp.item is HomeItem.Widget
         val d = DragState(
             item = lp.item, fromDock = lp.inDock, sourcePage = lp.page, iconSize = iconPx,
             start = lp.bounds.topLeft + lp.grab + lp.accumulated, grab = lp.grab,
+            width = if (isWidget) lp.bounds.width else iconPx,
+            height = if (isWidget) lp.bounds.height else iconPx,
         )
         if (lp.inDock) {
             d.targetDock = layout.dock.indexOfFirst { "app:" + it.encode() == lp.item.id }
@@ -277,13 +292,18 @@ fun HomeScreen(prefs: LauncherPrefs, state: HomeState, events: SharedFlow<HomeEv
         if (page !in 0 until homePageCount) return
         val bounds = state.pageGridBounds[page] ?: return
         val base = pageItems(page).filterNot { it.id == d.item.id }
-        if (base.size >= prefs.capacity) return
-        val hit = hitTestGrid(bounds, f, prefs.columns, prefs.rows, base.size, iconPx * 0.42f) ?: return
+        if (!GridPacker.fits(base + d.item, prefs.columns, prefs.rows)) return
+        val preview = previewPage(page)
+        val hit = hitTestGrid(
+            bounds, f, prefs.columns, prefs.rows, preview,
+            iconTop = with(density) { 6.dp.toPx() }, iconSize = iconPx, centerRadius = iconPx * 0.42f,
+        ) ?: return
         d.targetPage = page
-        val centerIdx = hit.centerOfIndex
-        if (centerIdx != null && d.item is HomeItem.App) {
-            val target = previewPage(page).getOrNull(centerIdx)
-            if (target != null && target.id != d.item.id) {
+        val centerItem = hit.centerOfIndex?.let { preview.getOrNull(it) }
+        if (centerItem?.id == d.item.id) return
+        if (centerItem != null && d.item is HomeItem.App && centerItem !is HomeItem.Widget) {
+            val target = centerItem
+            run {
                 val now = System.currentTimeMillis()
                 if (folderCandidate != target.id) {
                     folderCandidate = target.id
@@ -297,7 +317,11 @@ fun HomeScreen(prefs: LauncherPrefs, state: HomeState, events: SharedFlow<HomeEv
         }
         folderCandidate = null
         d.folderTarget = null
-        d.targetIndex = hit.index.coerceIn(0, base.size)
+        // Index dans l'aperçu (qui contient l'élément déplacé) → index dans la page sans lui.
+        val dragIdx = preview.indexOfFirst { it.id == d.item.id }
+        var idx = hit.index
+        if (dragIdx in 0 until idx) idx -= 1
+        d.targetIndex = idx.coerceIn(0, base.size)
     }
 
     fun folderName(keys: List<AppKey>): String {
@@ -311,12 +335,13 @@ fun HomeScreen(prefs: LauncherPrefs, state: HomeState, events: SharedFlow<HomeEv
         folderCandidate = null
         val target = d.folderTarget
         app.layout.update { l ->
-            when {
+            val next = when {
                 target != null -> LayoutOps.dropOnto(l, d.item, target, ::folderName)
                 d.targetDock >= 0 && d.item is HomeItem.App -> LayoutOps.placeInDock(l, d.item, d.targetDock)
                 d.targetIndex >= 0 -> LayoutOps.placeOnPage(l, d.item, d.targetPage, d.targetIndex)
                 else -> l
             }
+            LayoutOps.normalize(next, prefs.columns, prefs.rows)
         }
     }
 
@@ -358,6 +383,7 @@ fun HomeScreen(prefs: LauncherPrefs, state: HomeState, events: SharedFlow<HomeEv
                             scope.launch { app.settings.recordLaunch(item.key) }
                         }
                         is HomeItem.Folder -> state.openFolderId = item.id
+                        is HomeItem.Widget -> {}
                     }
                 } else if (item is HomeItem.Folder) {
                     state.openFolderId = item.id
@@ -368,7 +394,7 @@ fun HomeScreen(prefs: LauncherPrefs, state: HomeState, events: SharedFlow<HomeEv
                 val lp = LongPressInfo(item, inDock, page, bounds, grab)
                 longPress = lp
                 if (state.editMode) startDrag(lp)
-                else state.contextMenu = ContextMenuRequest(item, bounds, inDock)
+                else state.contextMenu = ContextMenuRequest(item, bounds, inDock, fromToday = page == TODAY_PAGE)
             },
             onDrag = { delta ->
                 val lp = longPress
@@ -376,7 +402,7 @@ fun HomeScreen(prefs: LauncherPrefs, state: HomeState, events: SharedFlow<HomeEv
                 if (d != null) {
                     d.finger += delta
                     updateTargets()
-                } else if (lp != null) {
+                } else if (lp != null && (lp.page >= 0 || lp.inDock)) {
                     lp.accumulated += delta
                     if (lp.accumulated.getDistance() > dragSlop) {
                         state.contextMenu = null
@@ -552,9 +578,9 @@ fun HomeScreen(prefs: LauncherPrefs, state: HomeState, events: SharedFlow<HomeEv
                     modifier = Modifier.fillMaxSize(),
                 ) { page ->
                     when {
-                        page == 0 -> TodayView(prefs = prefs, onSearch = { openOverlay(Overlay.Search) })
+                        page == 0 -> TodayView(prefs = prefs, onSearch = { openOverlay(Overlay.Search) }, widgets = layout.today, env = env, onAddWidget = { openOverlay(Overlay.WidgetPicker) })
                         page == libraryPage -> AppLibrary(prefs = prefs, state = state, entries = apps, active = libraryActive, onAddToHome = { key ->
-                            app.layout.update { LayoutOps.addToHome(it, key, prefs.capacity) }
+                            app.layout.update { LayoutOps.addToHome(it, key, prefs.columns, prefs.rows) }
                         })
                         else -> Column(
                             Modifier
@@ -632,6 +658,7 @@ fun HomeScreen(prefs: LauncherPrefs, state: HomeState, events: SharedFlow<HomeEv
                             .fillMaxWidth(),
                         horizontalArrangement = Arrangement.spacedBy(8.dp),
                     ) {
+                        GlassPillButton("", onClick = { openOverlay(Overlay.WidgetPicker) }, icon = LibreIcons.Plus)
                         GlassPillButton("Personnaliser", onClick = { openOverlay(Overlay.Customize) }, icon = LibreIcons.Edit)
                         Spacer(Modifier.weight(1f))
                         GlassPillButton("OK", onClick = { state.editMode = false })
@@ -649,6 +676,16 @@ fun HomeScreen(prefs: LauncherPrefs, state: HomeState, events: SharedFlow<HomeEv
                 Overlay.ControlCenter -> ControlCenter(progress = { overlayProgress.value }, onClose = { closeOverlay() })
                 Overlay.Notifications -> NotificationCenter(progress = { overlayProgress.value }, onClose = { closeOverlay() })
                 Overlay.Customize -> CustomizeSheet(prefs, progress = { overlayProgress.value }, onClose = { closeOverlay() })
+                Overlay.WidgetPicker -> WidgetPicker(prefs, state, progress = { overlayProgress.value }, onClose = { closeOverlay() }) { info, size ->
+                    closeOverlay()
+                    val current = pagerState.currentPage
+                    val target = when {
+                        current == 0 -> fr.librexperia.launcher.widgets.WidgetTarget.Today
+                        current in 1..layout.pages.size -> fr.librexperia.launcher.widgets.WidgetTarget.Page(current - 1)
+                        else -> fr.librexperia.launcher.widgets.WidgetTarget.Page(0)
+                    }
+                    widgetController.add(info, size, target, prefs.columns, prefs.rows)
+                }
                 Overlay.None -> {}
             }
 
@@ -682,7 +719,12 @@ fun HomeScreen(prefs: LauncherPrefs, state: HomeState, events: SharedFlow<HomeEv
                     onDismiss = { state.contextMenu = null },
                     onEditHome = { state.contextMenu = null; state.editMode = true },
                     onRemove = { item -> state.contextMenu = null; state.pendingRemoval = item },
-                    onAddToHome = { key -> app.layout.update { LayoutOps.addToHome(it, key, prefs.capacity) } },
+                    onAddToHome = { key -> app.layout.update { LayoutOps.addToHome(it, key, prefs.columns, prefs.rows) } },
+                    onResizeWidget = { w, size ->
+                        state.contextMenu = null
+                        app.layout.update { LayoutOps.resizeWidget(it, w.id, size.spanX, size.spanY, prefs.columns, prefs.rows) }
+                    },
+                    onReconfigureWidget = { w -> state.contextMenu = null; widgetController.reconfigure(w) },
                 )
             }
 
@@ -698,6 +740,7 @@ fun HomeScreen(prefs: LauncherPrefs, state: HomeState, events: SharedFlow<HomeEv
                     when (val it = d.item) {
                         is HomeItem.App -> AppIconImage(it.key, sizeDp, prefs)
                         is HomeItem.Folder -> FolderIconImage(it.apps, sizeDp, prefs)
+                        is HomeItem.Widget -> WidgetDragPreview(it, with(density) { d.width.toDp() }, with(density) { d.height.toDp() })
                     }
                 }
             }
@@ -709,10 +752,12 @@ fun HomeScreen(prefs: LauncherPrefs, state: HomeState, events: SharedFlow<HomeEv
                     label = when (item) {
                         is HomeItem.App -> entries[item.key]?.label ?: ""
                         is HomeItem.Folder -> item.name
+                        is HomeItem.Widget -> app.widgets.info(item.appWidgetId)?.loadLabel(context.packageManager) ?: "Widget"
                     },
                     onRemoveFromHome = {
                         state.pendingRemoval = null
                         app.layout.update { LayoutOps.removeFromHome(it, item) }
+                        if (item is HomeItem.Widget) app.widgets.delete(item.appWidgetId)
                     },
                     onUninstall = (item as? HomeItem.App)?.let { a -> { state.pendingRemoval = null; LauncherActions.uninstall(context, a.key) } },
                     onCancel = { state.pendingRemoval = null },

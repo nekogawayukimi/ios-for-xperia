@@ -1,5 +1,16 @@
 package fr.librexperia.launcher.ui
 
+import androidx.compose.animation.core.Animatable
+import androidx.compose.animation.core.VectorConverter
+import androidx.compose.foundation.layout.offset
+import androidx.compose.foundation.layout.padding
+import androidx.compose.foundation.layout.size
+import androidx.compose.runtime.LaunchedEffect
+import androidx.compose.runtime.key
+import androidx.compose.runtime.remember
+import androidx.compose.ui.platform.LocalDensity
+import androidx.compose.ui.unit.DpSize
+import fr.librexperia.launcher.data.GridPacker
 import androidx.compose.animation.core.VisibilityThreshold
 import androidx.compose.animation.core.spring
 import androidx.compose.animation.core.tween
@@ -37,7 +48,7 @@ class GridEnv(
     val callbacksFor: (item: HomeItem, inDock: Boolean, page: Int) -> IconCallbacks,
 )
 
-/** Une page d'accueil : grille de colonnes × rangées, réorganisée par ressorts. */
+/** Une page d'accueil : grille de colonnes × rangées, rangée comme sur iOS, animée par ressorts. */
 @Composable
 fun HomePageGrid(pageIndex: Int, items: List<HomeItem>, env: GridEnv, modifier: Modifier = Modifier) {
     val prefs = env.prefs
@@ -48,38 +59,57 @@ fun HomePageGrid(pageIndex: Int, items: List<HomeItem>, env: GridEnv, modifier: 
         val pitch = iconSize + 12.dp + 16.dp + 26.dp
         val rowH = minOf(maxHeight / prefs.rows, pitch)
         val cols = prefs.columns
+        val rows = prefs.rows
+        val cellW = maxWidth / cols
+        env.state.cellSize = DpSize(cellW, rowH)
         val drag = env.state.drag
-        LazyVerticalGrid(
-            columns = GridCells.Fixed(cols),
-            userScrollEnabled = false,
-            contentPadding = PaddingValues(0.dp),
-            modifier = Modifier
+        val packed = remember(items, cols, rows) { GridPacker.pack(items, cols, rows) }
+        val density = LocalDensity.current
+        val placeSpec = if (env.reduceMotion) tween<IntOffset>(150) else spring(dampingRatio = 0.8f, stiffness = 380f, visibilityThreshold = IntOffset.VisibilityThreshold)
+        Box(
+            Modifier
                 .fillMaxWidth()
-                .height(rowH * prefs.rows)
+                .height(rowH * rows)
                 .onGloballyPositioned { env.state.pageGridBounds[pageIndex] = it.boundsInWindow() },
         ) {
-            itemsIndexed(items, key = { _, it -> it.id }) { index, item ->
-                Box(
-                    Modifier
-                        .animateItem(
-                            fadeInSpec = tween(220),
-                            placementSpec = if (env.reduceMotion) tween(150) else spring(dampingRatio = 0.8f, stiffness = 380f, visibilityThreshold = IntOffset.VisibilityThreshold),
-                            fadeOutSpec = tween(250),
-                        )
-                        .fillMaxWidth()
-                        .height(rowH),
-                    contentAlignment = Alignment.TopCenter,
-                ) {
-                    HomeItemView(
-                        item = item,
-                        env = env,
-                        inDock = false,
-                        page = pageIndex,
-                        iconSize = iconSize,
-                        cascadeOrder = cascadeOrder(index, cols, prefs.rows),
-                        hidden = drag?.item?.id == item.id,
-                        highlighted = drag?.folderTarget == item.id,
-                    )
+            items.forEachIndexed { index, item ->
+                val cell = packed.placements[item.id] ?: return@forEachIndexed
+                key(item.id) {
+                    val target = with(density) { IntOffset((cellW * cell.col).roundToPx(), (rowH * cell.row).roundToPx()) }
+                    val anim = remember { Animatable(target, IntOffset.VectorConverter) }
+                    LaunchedEffect(target) { if (anim.value != target) anim.animateTo(target, placeSpec) }
+                    val w = item.spanX.coerceIn(1, cols)
+                    val h = item.spanY.coerceIn(1, rows)
+                    Box(
+                        Modifier
+                            .offset { anim.value }
+                            .size(cellW * w, rowH * h),
+                        contentAlignment = Alignment.TopCenter,
+                    ) {
+                        if (item is HomeItem.Widget) {
+                            // Le widget s'aligne sur les bords des icônes voisines.
+                            val inset = (cellW - iconSize) / 2
+                            WidgetItemView(
+                                item = item, env = env, page = pageIndex,
+                                width = cellW * w - inset * 2,
+                                height = rowH * h - (rowH - iconSize) + 4.dp,
+                                cascadeOrder = cascadeOrder(index, cols, rows),
+                                hidden = drag?.item?.id == item.id,
+                                modifier = Modifier.padding(start = inset, end = inset, top = 6.dp),
+                            )
+                        } else {
+                            HomeItemView(
+                                item = item,
+                                env = env,
+                                inDock = false,
+                                page = pageIndex,
+                                iconSize = iconSize,
+                                cascadeOrder = cascadeOrder(cell.row * cols + cell.col, cols, rows),
+                                hidden = drag?.item?.id == item.id,
+                                highlighted = drag?.folderTarget == item.id,
+                            )
+                        }
+                    }
                 }
             }
         }
@@ -142,24 +172,42 @@ fun HomeItemView(
                 FolderIconImage(item.apps, iconSize, prefs)
             }
         }
+        is HomeItem.Widget -> {}
     }
 }
 
-/** Case visée par le doigt dans une grille (index d'insertion) et survol du centre d'une case. */
+/** Case visée par le doigt dans une grille (index d'insertion) et survol du centre d'une icône. */
 data class GridHit(val index: Int, val centerOfIndex: Int?)
 
-fun hitTestGrid(bounds: Rect, finger: Offset, cols: Int, rows: Int, count: Int, centerRadius: Float): GridHit? {
+/**
+ * [items] : éléments de la page sans l'élément déplacé. [iconTop] et [iconSize] en px
+ * servent à repérer le centre des icônes (dépôt pour créer un dossier).
+ */
+fun hitTestGrid(
+    bounds: Rect,
+    finger: Offset,
+    cols: Int,
+    rows: Int,
+    items: List<HomeItem>,
+    iconTop: Float,
+    iconSize: Float,
+    centerRadius: Float,
+): GridHit? {
+    val packed = GridPacker.pack(items, cols, rows)
     // Sous la dernière rangée (zone libre de la page) : dépôt en fin de page.
-    if (finger.y >= bounds.bottom && finger.x in bounds.left..bounds.right) return GridHit(count, null)
+    if (finger.y >= bounds.bottom && finger.x in bounds.left..bounds.right) return GridHit(items.size, null)
     if (!bounds.contains(finger)) return null
     val cellW = bounds.width / cols
     val cellH = bounds.height / rows
     val col = ((finger.x - bounds.left) / cellW).toInt().coerceIn(0, cols - 1)
     val row = ((finger.y - bounds.top) / cellH).toInt().coerceIn(0, rows - 1)
-    val idx = row * cols + col
-    // Centre de l'icône : légèrement au-dessus du centre de la case (libellé dessous).
-    val cx = bounds.left + cellW * (col + 0.5f)
-    val cy = bounds.top + cellH * row + cellH * 0.42f
-    val near = hypot((finger.x - cx).toDouble(), (finger.y - cy).toDouble()) < centerRadius
-    return GridHit(idx.coerceAtMost(count), if (near && idx < count) idx else null)
+    val occupant = GridPacker.occupant(items, packed.placements, col, row, cols, rows)
+    if (occupant != null && occupant !is HomeItem.Widget) {
+        val cx = bounds.left + cellW * (col + 0.5f)
+        val cy = bounds.top + cellH * row + iconTop + iconSize / 2
+        if (hypot((finger.x - cx).toDouble(), (finger.y - cy).toDouble()) < centerRadius) {
+            return GridHit(items.indexOf(occupant), items.indexOf(occupant))
+        }
+    }
+    return GridHit(GridPacker.insertionIndex(items, packed.placements, col, row, cols, rows), null)
 }

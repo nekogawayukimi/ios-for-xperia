@@ -32,6 +32,7 @@ import androidx.compose.foundation.layout.statusBars
 import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.layout.windowInsetsPadding
 import androidx.compose.foundation.lazy.LazyColumn
+import androidx.compose.foundation.lazy.items
 import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material3.Icon
@@ -149,7 +150,13 @@ private fun CardTitle(text: String, color: Color = Color.White.copy(alpha = 0.75
 
 /** Vue widgets à gauche de la page 1. */
 @Composable
-fun TodayView(prefs: LauncherPrefs, onSearch: () -> Unit) {
+fun TodayView(
+    prefs: LauncherPrefs,
+    onSearch: () -> Unit,
+    widgets: List<fr.librexperia.launcher.data.HomeItem.Widget> = emptyList(),
+    env: GridEnv? = null,
+    onAddWidget: () -> Unit = {},
+) {
     val context = LocalContext.current
     val view = LocalView.current
     val now = rememberNow()
@@ -190,6 +197,35 @@ fun TodayView(prefs: LauncherPrefs, onSearch: () -> Unit) {
         }
         item {
             Text(frenchDate(now), style = Libre.type.title, color = Color.White, modifier = Modifier.padding(start = 4.dp, top = 6.dp))
+        }
+        // Widgets ajoutés par l'utilisateur : pleine largeur, ou deux petits côte à côte.
+        if (env != null) {
+            val rowsOfWidgets = buildList<List<fr.librexperia.launcher.data.HomeItem.Widget>> {
+                var i = 0
+                while (i < widgets.size) {
+                    val w = widgets[i]
+                    val next = widgets.getOrNull(i + 1)
+                    if (w.spanX < prefs.columns && next != null && next.spanX < prefs.columns) { add(listOf(w, next)); i += 2 }
+                    else { add(listOf(w)); i++ }
+                }
+            }
+            items(rowsOfWidgets, key = { r -> r.joinToString { it.id } }) { r ->
+                androidx.compose.foundation.layout.BoxWithConstraints(Modifier.fillMaxWidth()) {
+                    val gap = 14.dp
+                    val cellH = env.state.cellSize.height
+                    val full = maxWidth
+                    Row(horizontalArrangement = Arrangement.spacedBy(gap)) {
+                        r.forEach { w ->
+                            val width = if (w.spanX >= prefs.columns) full else (full - gap) / 2
+                            WidgetItemView(
+                                item = w, env = env, page = TODAY_PAGE,
+                                width = width, height = cellH * w.spanY - 24.dp,
+                                cascadeOrder = 0, hidden = false,
+                            )
+                        }
+                    }
+                }
+            }
         }
         item {
             WidgetCard {
@@ -269,6 +305,11 @@ fun TodayView(prefs: LauncherPrefs, onSearch: () -> Unit) {
                         }
                     }
                 }
+            }
+        }
+        item {
+            Box(Modifier.fillMaxWidth(), contentAlignment = Alignment.Center) {
+                fr.librexperia.design.GlassPillButton("Ajouter un widget", onClick = onAddWidget, icon = LibreIcons.Plus)
             }
         }
         item { Spacer(Modifier.height(8.dp)) }

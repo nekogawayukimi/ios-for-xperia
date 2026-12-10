@@ -12,10 +12,19 @@ import androidx.compose.ui.geometry.Rect as ComposeRect
 import fr.librexperia.launcher.data.AppKey
 import fr.librexperia.launcher.data.HomeItem
 
-enum class Overlay { None, Search, ControlCenter, Notifications, Customize }
+enum class Overlay { None, Search, ControlCenter, Notifications, Customize, WidgetPicker }
 
 /** Menu contextuel ouvert par un appui long sur une icône. */
-data class ContextMenuRequest(val item: HomeItem, val bounds: ComposeRect, val inDock: Boolean, val fromLibrary: Boolean = false)
+data class ContextMenuRequest(
+    val item: HomeItem,
+    val bounds: ComposeRect,
+    val inDock: Boolean,
+    val fromLibrary: Boolean = false,
+    val fromToday: Boolean = false,
+)
+
+/** Numéro de page donné aux widgets de « Aujourd'hui » (hors grille). */
+const val TODAY_PAGE = -2
 
 /** Ouverture d'une app depuis une icône (bornes de l'icône dans la fenêtre). */
 data class LaunchRecord(val id: String, val key: AppKey, val bounds: ComposeRect)
@@ -29,6 +38,9 @@ class DragState(
     val iconSize: Float,
     start: Offset,
     val grab: Offset,
+    /** Taille de l'aperçu soulevé (celle de l'icône, ou du widget). */
+    val width: Float = iconSize,
+    val height: Float = iconSize,
 ) {
     /** Position du doigt dans la fenêtre. */
     var finger by mutableStateOf(start)
@@ -72,6 +84,9 @@ class HomeState {
 
     /** Incrémenté à chaque retour sur l'accueil : déclenche la cascade des icônes. */
     var returnTick by mutableIntStateOf(0)
+
+    /** Taille d'une case de la grille (pour dimensionner les widgets). Pas un état observé. */
+    var cellSize = androidx.compose.ui.unit.DpSize(androidx.compose.ui.unit.Dp(90f), androidx.compose.ui.unit.Dp(110f))
 
     /** Bornes (fenêtre) des grilles de chaque page d'accueil et du dock. */
     val pageGridBounds = mutableStateMapOf<Int, ComposeRect>()
