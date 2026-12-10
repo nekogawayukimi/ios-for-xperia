@@ -1,0 +1,7 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <string name="app_name">Verre</string>
+    <string name="settings_title">Réglages de Verre</string>
+    <string name="lock_channel">Écran de verrouillage</string>
+    <string name="lock_running">Couche d\'écran de verrouillage active</string>
+</resources>

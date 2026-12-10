@@ -1,0 +1,81 @@
+name: Construire les APK
+
+on:
+  push:
+  pull_request:
+  workflow_dispatch:
+
+permissions:
+  contents: write
+
+concurrency:
+  group: apk-${{ github.ref }}
+  cancel-in-progress: true
+
+jobs:
+  build:
+    runs-on: ubuntu-latest
+    timeout-minutes: 45
+    steps:
+      - uses: actions/checkout@v4
+
+      - uses: actions/setup-java@v4
+        with:
+          distribution: temurin
+          java-version: 17
+
+      - uses: gradle/actions/setup-gradle@v4
+
+      - name: Clé de release (secret facultatif)
+        env:
+          KEYSTORE_B64: ${{ secrets.VERRE_KEYSTORE_BASE64 }}
+        run: |
+          if [ -n "$KEYSTORE_B64" ]; then
+            echo "$KEYSTORE_B64" | base64 -d > "$RUNNER_TEMP/release.jks"
+            echo "VERRE_KEYSTORE_FILE=$RUNNER_TEMP/release.jks" >> "$GITHUB_ENV"
+            echo "Signature avec la clé de release des secrets"
+          else
+            echo "Pas de secret VERRE_KEYSTORE_BASE64 : signature avec la clé de développement du dépôt"
+          fi
+
+      - name: Tests unitaires
+        env:
+          VERRE_KEYSTORE_PASSWORD: ${{ secrets.VERRE_KEYSTORE_PASSWORD }}
+          VERRE_KEY_ALIAS: ${{ secrets.VERRE_KEY_ALIAS }}
+          VERRE_KEY_PASSWORD: ${{ secrets.VERRE_KEY_PASSWORD }}
+        run: ./gradlew testDebugUnitTest --stacktrace
+
+      - name: APK de release
+        env:
+          VERRE_KEYSTORE_PASSWORD: ${{ secrets.VERRE_KEYSTORE_PASSWORD }}
+          VERRE_KEY_ALIAS: ${{ secrets.VERRE_KEY_ALIAS }}
+          VERRE_KEY_PASSWORD: ${{ secrets.VERRE_KEY_PASSWORD }}
+        run: ./gradlew assembleRelease --stacktrace
+
+      - name: Rassembler les APK
+        run: |
+          mkdir -p dist
+          VERSION="0.1.${GITHUB_RUN_NUMBER}"
+          for apk in $(find . -path '*/build/outputs/apk/release/*.apk'); do
+            module=$(echo "$apk" | sed -E 's#^\./##; s#/build/.*##; s#/#-#g')
+            cp "$apk" "dist/verre-${module}-${VERSION}.apk"
+          done
+          ls -la dist
+
+      - uses: actions/upload-artifact@v4
+        with:
+          name: verre-apk-${{ github.run_number }}
+          path: dist/*.apk
+          if-no-files-found: error
+
+      - name: Publier une version téléchargeable (branche main)
+        if: github.event_name == 'push' && github.ref == 'refs/heads/main'
+        uses: softprops/action-gh-release@v2
+        with:
+          tag_name: build-${{ github.run_number }}
+          name: Verre 0.1.${{ github.run_number }}
+          prerelease: true
+          files: dist/*.apk
+          body: |
+            APK construits automatiquement depuis `${{ github.sha }}`.
+            Installation : voir le README (section « Installer sur le Xperia 10 IV »).

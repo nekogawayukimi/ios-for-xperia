@@ -1,0 +1,88 @@
+package fr.verre.launcher
+
+import android.content.Intent
+import android.os.Bundle
+import androidx.activity.ComponentActivity
+import androidx.activity.SystemBarStyle
+import androidx.activity.compose.setContent
+import androidx.activity.enableEdgeToEdge
+import androidx.compose.foundation.background
+import androidx.compose.foundation.layout.Box
+import androidx.compose.foundation.layout.fillMaxSize
+import androidx.compose.runtime.LaunchedEffect
+import androidx.compose.runtime.collectAsState
+import androidx.compose.runtime.getValue
+import androidx.compose.runtime.remember
+import androidx.compose.ui.Modifier
+import androidx.compose.ui.graphics.Color
+import androidx.lifecycle.lifecycleScope
+import fr.verre.design.VerreTheme
+import fr.verre.launcher.lock.LockScreenService
+import fr.verre.launcher.settings.OnboardingScreen
+import fr.verre.launcher.settings.SettingsActivity
+import fr.verre.launcher.ui.HomeEvent
+import fr.verre.launcher.ui.HomeScreen
+import fr.verre.launcher.ui.HomeState
+import kotlinx.coroutines.flow.MutableSharedFlow
+import kotlinx.coroutines.flow.first
+import kotlinx.coroutines.launch
+
+/** Écran d'accueil (rôle HOME). */
+class MainActivity : ComponentActivity() {
+    private val events = MutableSharedFlow<HomeEvent>(extraBufferCapacity = 8)
+    private var stopped = false
+
+    override fun onCreate(savedInstanceState: Bundle?) {
+        enableEdgeToEdge(
+            statusBarStyle = SystemBarStyle.dark(android.graphics.Color.TRANSPARENT),
+            navigationBarStyle = SystemBarStyle.dark(android.graphics.Color.TRANSPARENT),
+        )
+        super.onCreate(savedInstanceState)
+        val app = VerreLauncherApp.instance
+        setContent {
+            val prefs by app.settings.snapshot.collectAsState(initial = null)
+            val state = remember { HomeState() }
+            val p = prefs
+            if (p == null) {
+                Box(Modifier.fillMaxSize().background(Color.Black))
+            } else {
+                VerreTheme(p.themeMode) {
+                    if (!p.onboardingDone) {
+                        OnboardingScreen(onDone = { lifecycleScope.launch { app.settings.setOnboardingDone(true) } })
+                    } else {
+                        HomeScreen(p, state, events, openSettings = {
+                            startActivity(Intent(this, SettingsActivity::class.java))
+                        })
+                    }
+                    LaunchedEffect(p.lockScreen) {
+                        if (p.lockScreen) LockScreenService.start(this@MainActivity) else LockScreenService.stop(this@MainActivity)
+                    }
+                }
+            }
+        }
+    }
+
+    override fun onNewIntent(intent: Intent) {
+        super.onNewIntent(intent)
+        if (intent.action == Intent.ACTION_MAIN && intent.hasCategory(Intent.CATEGORY_HOME)) {
+            events.tryEmit(HomeEvent.HomePressed)
+        }
+    }
+
+    override fun onStop() {
+        super.onStop()
+        stopped = true
+    }
+
+    override fun onResume() {
+        super.onResume()
+        if (stopped) {
+            stopped = false
+            events.tryEmit(HomeEvent.ReturnedFromApp)
+        }
+        lifecycleScope.launch {
+            val p = VerreLauncherApp.instance.settings.snapshot.first()
+            if (p.lockScreen) LockScreenService.start(this@MainActivity)
+        }
+    }
+}
