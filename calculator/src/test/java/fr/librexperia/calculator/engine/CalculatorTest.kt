@@ -81,8 +81,8 @@ class CalculatorTest {
 
     @Test fun clearPuisAllClear() {
         val c = Calculator().keys("5+3")
-        assertEquals("C", c.display().clearLabel)
-        c.clear()
+        assertEquals(Calculator.BACKSPACE, c.display().clearLabel)
+        c.clearKey()
         assertEquals("AC", c.display().clearLabel)
         assertEquals(BinOp.Add, c.display().pendingOp)
         c.keys("4=")
@@ -190,6 +190,28 @@ class CalculatorTest {
         assertFalse(c.paste("bonjour"))
         c.keys("*2=")
         assertEquals("2${nb}501", c.display().main)
+    }
+
+    @Test fun toucheEffacerChiffreParChiffre() {
+        val c = Calculator().keys("12")
+        c.clearKey()
+        assertEquals("1", c.display().main)
+        c.clearKey()
+        assertEquals("AC", c.display().clearLabel)
+        assertEquals("0", c.display().main)
+    }
+
+    @Test fun toucheCSurResultatDeFonction() {
+        val c = Calculator().keys("9")
+        c.unary(UnaryFn.Sqrt)
+        assertEquals("C", c.display().clearLabel)
+        c.clearKey()
+        assertEquals("AC", c.display().clearLabel)
+    }
+
+    @Test fun heureDansLHistorique() {
+        val c = Calculator(now = { 1234L }).keys("1+1=")
+        assertEquals(1234L, c.history.first().time)
     }
 
     @Test fun parenthesesOuvertes() {
