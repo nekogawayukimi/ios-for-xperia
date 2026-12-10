@@ -215,6 +215,17 @@ fun AlertButton(text: String, color: Color = Color(0xFF5AA2FF), bold: Boolean = 
 
 @Composable
 fun RemoveDialog(item: HomeItem, label: String, onRemoveFromHome: () -> Unit, onUninstall: (() -> Unit)?, onCancel: () -> Unit) {
+    if (item is HomeItem.Widget) {
+        GlassAlert(
+            title = "Supprimer le widget « $label » ?",
+            message = "Le widget est retiré de l'écran. L'app reste installée.",
+            onDismiss = onCancel,
+        ) {
+            AlertButton("Supprimer", color = Color(0xFFFF5A55), onClick = onRemoveFromHome)
+            AlertButton("Annuler", bold = true, onClick = onCancel)
+        }
+        return
+    }
     val isFolder = item is HomeItem.Folder
     GlassAlert(
         title = if (isFolder) "Retirer le dossier « $label » ?" else "Retirer « $label » ?",
@@ -355,6 +366,8 @@ fun ContextMenuOverlay(
     onEditHome: () -> Unit,
     onRemove: (HomeItem) -> Unit,
     onAddToHome: ((AppKey) -> Unit)? = null,
+    onResizeWidget: ((HomeItem.Widget, fr.librexperia.launcher.widgets.WidgetSize) -> Unit)? = null,
+    onReconfigureWidget: ((HomeItem.Widget) -> Unit)? = null,
 ) {
     val context = LocalContext.current
     val view = LocalView.current
@@ -391,6 +404,7 @@ fun ContextMenuOverlay(
             when (item) {
                 is HomeItem.App -> AppIconImage(item.key, with(density) { b.width.toDp() }, prefs)
                 is HomeItem.Folder -> FolderIconImage(item.apps, with(density) { b.width.toDp() }, prefs)
+                is HomeItem.Widget -> {}
             }
         }
         Column(
@@ -408,6 +422,28 @@ fun ContextMenuOverlay(
                 .glass(RoundedCornerShape(18.dp), GlassStyle.dark())
                 .pointerInput(Unit) { detectTapGestures { } },
         ) {
+            if (item is HomeItem.Widget) {
+                val widgets = fr.librexperia.launcher.LibreLauncherApp.instance.widgets
+                val info = remember(item.appWidgetId) { widgets.info(item.appWidgetId) }
+                if (info != null && onReconfigureWidget != null && widgets.isReconfigurable(info)) {
+                    MenuRow("Modifier le widget", LibreIcons.Edit) { onReconfigureWidget(item) }
+                    MenuDivider()
+                }
+                if (info != null && onResizeWidget != null) {
+                    val cell = state.cellSize
+                    val sizes = remember(info) { widgets.sizesFor(info, prefs.columns, prefs.rows, cell.width.value, cell.height.value) }
+                    sizes.filterNot { it.spanX == item.spanX && it.spanY == item.spanY }.forEach { sz ->
+                        MenuRow("${sz.label} (${sz.spanX} × ${sz.spanY})", LibreIcons.Grid) { onResizeWidget(item, sz) }
+                        MenuDivider()
+                    }
+                    MenuDivider(thick = true)
+                }
+                if (!request.fromToday) {
+                    MenuRow("Modifier l'écran d'accueil", LibreIcons.Grid, onClick = onEditHome)
+                    MenuDivider()
+                }
+                MenuRow("Supprimer le widget", LibreIcons.Trash, color = Color(0xFFFF5A55)) { onRemove(item) }
+            } else {
             if (key != null) {
                 shortcuts.forEach { (s, ic) ->
                     MenuRow(s.shortLabel?.toString() ?: "", icon = LibreIcons.Sparkle, iconBitmap = ic) {
@@ -436,6 +472,7 @@ fun ContextMenuOverlay(
                 }
             } else {
                 MenuRow("Retirer le dossier", LibreIcons.Trash, color = Color(0xFFFF5A55)) { onRemove(item) }
+            }
             }
         }
     }
