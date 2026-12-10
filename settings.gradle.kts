@@ -15,6 +15,7 @@ dependencyResolutionManagement {
 
 rootProject.name = "libre-xperia"
 
+include(":calculator")
 include(":core:design")
 include(":core:data")
 include(":launcher")
