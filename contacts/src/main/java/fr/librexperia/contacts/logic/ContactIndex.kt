@@ -23,7 +23,27 @@ data class ContactSummary(
     val starred: Boolean = false,
     val phones: List<String> = emptyList(),
     val emails: List<String> = emptyList(),
+    val nickname: String = "",
+    /** Comptes (« type|nom ») des contacts bruts réunis dans cette fiche. */
+    val accountKeys: Set<String> = emptySet(),
+    /** Listes (groupes Android) dont la fiche fait partie. */
+    val groupIds: Set<Long> = emptySet(),
 )
+
+/** Filtre de la liste, choisi dans l'écran « Listes ». */
+sealed interface ListFilter {
+    data object All : ListFilter
+    data object Favorites : ListFilter
+    data class Account(val key: String, val label: String) : ListFilter
+    data class Group(val id: Long, val title: String) : ListFilter
+
+    fun accepts(c: ContactSummary): Boolean = when (this) {
+        All -> true
+        Favorites -> c.starred
+        is Account -> key in c.accountKeys
+        is Group -> id in c.groupIds
+    }
+}
 
 data class ContactSection(val letter: String, val contacts: List<ContactSummary>)
 
@@ -131,7 +151,7 @@ object ContactIndex {
         }
         val tokens = ContactText.fold(q).split(Regex("\\s+")).filter { it.isNotEmpty() }
         val words = (
-            wordsOf(c.displayName) + wordsOf(c.givenName) + wordsOf(c.familyName) + wordsOf(c.organization)
+            wordsOf(c.displayName) + wordsOf(c.givenName) + wordsOf(c.familyName) + wordsOf(c.organization) + wordsOf(c.nickname)
             ).toSet()
         val mails = c.emails.map { ContactText.fold(it) }
         return tokens.all { t -> words.any { it.startsWith(t) } || mails.any { it.contains(t) } }

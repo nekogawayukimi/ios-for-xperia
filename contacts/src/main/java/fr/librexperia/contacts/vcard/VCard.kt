@@ -3,6 +3,12 @@ package fr.librexperia.contacts.vcard
 import fr.librexperia.contacts.logic.AddressField
 import fr.librexperia.contacts.logic.AddressKind
 import fr.librexperia.contacts.logic.Birthday
+import fr.librexperia.contacts.logic.DateField
+import fr.librexperia.contacts.logic.DateKind
+import fr.librexperia.contacts.logic.RelationField
+import fr.librexperia.contacts.logic.RelationKind
+import fr.librexperia.contacts.logic.WebsiteField
+import fr.librexperia.contacts.logic.WebsiteKind
 import fr.librexperia.contacts.logic.EmailField
 import fr.librexperia.contacts.logic.EmailKind
 import fr.librexperia.contacts.logic.PhoneField
@@ -20,12 +26,18 @@ data class VCardContact(
     val suffix: String = "",
     val formattedName: String = "",
     val nickname: String = "",
+    val phoneticGivenName: String = "",
+    val phoneticFamilyName: String = "",
     val organization: String = "",
+    val department: String = "",
     val jobTitle: String = "",
     val phones: List<PhoneField> = emptyList(),
     val emails: List<EmailField> = emptyList(),
     val addresses: List<AddressField> = emptyList(),
     val birthday: Birthday? = null,
+    val websites: List<WebsiteField> = emptyList(),
+    val relations: List<RelationField> = emptyList(),
+    val dates: List<DateField> = emptyList(),
     val note: String = "",
     val photo: ByteArray? = null,
 ) {
@@ -39,8 +51,9 @@ data class VCardContact(
         get() = displayName.isBlank() && phones.isEmpty() && emails.isEmpty()
 
     private fun key(): List<Any?> = listOf(
-        givenName, familyName, middleName, prefix, suffix, formattedName, nickname, organization, jobTitle,
-        phones, emails, addresses, birthday, note,
+        givenName, familyName, middleName, prefix, suffix, formattedName, nickname,
+        phoneticGivenName, phoneticFamilyName, organization, department, jobTitle,
+        phones, emails, addresses, birthday, websites, relations, dates, note,
     )
 
     override fun equals(other: Any?): Boolean {
@@ -59,7 +72,13 @@ data class VCardContact(
  * les échappements (\n \, \;), les groupes « item1. » et les photos en base64.
  */
 object VCard {
-    private data class Property(val name: String, val params: Map<String, List<String>>, val value: String)
+    private data class Property(val name: String, val params: Map<String, List<String>>, val value: String, val group: String? = null)
+
+    /** Taille maximale d'une photo importée (au-delà, la photo est ignorée). */
+    const val MAX_PHOTO_BYTES = 4 * 1024 * 1024
+
+    /** Taille maximale d'un fichier vCard lu (protection mémoire). */
+    const val MAX_FILE_BYTES = 32 * 1024 * 1024
 
     fun parse(text: String): List<VCardContact> {
         val lines = unfold(text)
@@ -132,7 +151,9 @@ object VCard {
         val head = line.substring(0, colon)
         var value = line.substring(colon + 1)
         val parts = splitUnquoted(head, ';')
-        val name = parts.first().substringAfterLast('.').uppercase().trim()
+        val first = parts.first().trim()
+        val name = first.substringAfterLast('.').uppercase()
+        val group = if (first.contains('.')) first.substringBeforeLast('.').lowercase() else null
         val params = LinkedHashMap<String, MutableList<String>>()
         for (p in parts.drop(1)) {
             val eq = p.indexOf('=')
@@ -154,7 +175,7 @@ object VCard {
             val charset = params["CHARSET"]?.firstOrNull()?.let { runCatching { Charset.forName(it) }.getOrNull() } ?: Charsets.UTF_8
             value = decodeQuotedPrintable(value, charset)
         }
-        return Property(name, params, value)
+        return Property(name, params, value, group)
     }
 
     private fun splitUnquoted(s: String, sep: Char): List<String> {
@@ -240,9 +261,14 @@ object VCard {
 
     private fun build(props: List<Property>): VCardContact? {
         var c = VCardContact()
-        val phones = mutableListOf<PhoneField>()
-        val emails = mutableListOf<EmailField>()
-        val addresses = mutableListOf<AddressField>()
+        val phones = mutableListOf<Pair<String?, PhoneField>>()
+        val emails = mutableListOf<Pair<String?, EmailField>>()
+        val addresses = mutableListOf<Pair<String?, AddressField>>()
+        val websites = mutableListOf<Pair<String?, WebsiteField>>()
+        val relations = mutableListOf<Pair<String?, RelationField>>()
+        val dates = mutableListOf<Pair<String?, DateField>>()
+        // Libellés personnalisés des groupes « item1.X-ABLabel » (export iPhone, Google).
+        val labels = HashMap<String, String>()
         for (p in props) {
             when (p.name) {
                 "FN" -> c = c.copy(formattedName = unescape(p.value).trim())
@@ -257,18 +283,36 @@ object VCard {
                     )
                 }
                 "NICKNAME" -> c = c.copy(nickname = unescape(p.value).trim())
-                "ORG" -> c = c.copy(organization = components(p.value).filter { it.isNotBlank() }.joinToString(", ").trim())
+                "X-PHONETIC-FIRST-NAME" -> c = c.copy(phoneticGivenName = unescape(p.value).trim())
+                "X-PHONETIC-LAST-NAME" -> c = c.copy(phoneticFamilyName = unescape(p.value).trim())
+                "ORG" -> {
+                    val o = components(p.value).map { it.trim() }
+                    c = c.copy(organization = o.getOrElse(0) { "" }, department = o.drop(1).filter { it.isNotEmpty() }.joinToString(", "))
+                }
                 "TITLE" -> c = c.copy(jobTitle = unescape(p.value).trim())
                 "NOTE" -> c = c.copy(note = unescape(p.value).trim())
                 "BDAY" -> c = c.copy(birthday = Birthday.parse(p.value))
+                "X-ABLABEL" -> if (p.group != null) labels[p.group] = unescape(p.value).trim()
                 "TEL" -> {
                     val number = unescape(p.value).removePrefix("tel:").trim()
-                    if (number.isNotEmpty()) phones += PhoneField(number, phoneKind(types(p)))
+                    if (number.isNotEmpty()) phones += p.group to PhoneField(number, phoneKind(types(p)))
                 }
                 "EMAIL" -> {
                     val address = unescape(p.value).removePrefix("mailto:").trim()
-                    if (address.isNotEmpty()) emails += EmailField(address, emailKind(types(p)))
+                    if (address.isNotEmpty()) emails += p.group to EmailField(address, emailKind(types(p)))
                 }
+                "URL" -> {
+                    val url = unescape(p.value).trim()
+                    if (url.isNotEmpty()) websites += p.group to WebsiteField(url, websiteKind(types(p)))
+                }
+                "RELATED", "X-ABRELATEDNAMES" -> {
+                    val name = unescape(p.value).removePrefix("text:").trim()
+                    if (name.isNotEmpty() && !name.startsWith("urn:") && !name.contains("://")) {
+                        relations += p.group to RelationField(name, relationKind(types(p)))
+                    }
+                }
+                "ANNIVERSARY", "X-ANNIVERSARY" -> Birthday.parse(p.value)?.let { dates += p.group to DateField(it, DateKind.ANNIVERSARY) }
+                "X-ABDATE" -> Birthday.parse(p.value)?.let { dates += p.group to DateField(it, DateKind.OTHER) }
                 "ADR" -> {
                     // PO box ; extended ; street ; locality ; region ; postal code ; country
                     val a = components(p.value)
@@ -282,7 +326,7 @@ object VCard {
                         country = a.getOrElse(6) { "" }.trim(),
                         kind = addressKind(types(p)),
                     )
-                    if (!field.isBlank) addresses += field
+                    if (!field.isBlank) addresses += p.group to field
                 }
                 "PHOTO" -> {
                     val enc = p.params["ENCODING"].orEmpty()
@@ -292,14 +336,61 @@ object VCard {
                         enc.any { it == "B" || it == "BASE64" } -> v
                         else -> ""
                     }
-                    if (data.isNotEmpty()) {
+                    // Base64 : 4 caractères pour 3 octets ; on ignore les photos trop lourdes.
+                    if (data.isNotEmpty() && data.length / 4 * 3 <= MAX_PHOTO_BYTES) {
                         runCatching { Base64.getMimeDecoder().decode(data) }.getOrNull()?.let { c = c.copy(photo = it) }
                     }
                 }
             }
         }
-        c = c.copy(phones = phones, emails = emails, addresses = addresses)
+
+        fun label(group: String?): String? = group?.let { labels[it] }?.let { appleLabel(it) }?.takeIf { it.isNotBlank() }
+        c = c.copy(
+            phones = phones.map { (g, f) -> label(g)?.let { l -> knownPhone(l)?.let { f.copy(kind = it) } ?: f.copy(kind = PhoneKind.CUSTOM, customLabel = l) } ?: f },
+            emails = emails.map { (g, f) -> label(g)?.let { l -> f.copy(kind = EmailKind.CUSTOM, customLabel = l) } ?: f },
+            addresses = addresses.map { (g, f) -> label(g)?.let { l -> f.copy(kind = AddressKind.CUSTOM, customLabel = l) } ?: f },
+            websites = websites.map { (g, f) -> label(g)?.let { l -> f.copy(kind = WebsiteKind.CUSTOM, customLabel = l) } ?: f },
+            relations = relations.map { (g, f) -> label(g)?.let { l -> knownRelation(l)?.let { f.copy(kind = it) } ?: f.copy(kind = RelationKind.CUSTOM, customLabel = l) } ?: f },
+            dates = dates.map { (g, f) -> label(g)?.let { l -> if (l.contains("anniversary", true)) f.copy(kind = DateKind.ANNIVERSARY) else f.copy(kind = DateKind.CUSTOM, customLabel = l) } ?: f },
+        )
         return c.takeUnless { it.isEmpty }
+    }
+
+    /** Les libellés Apple standard s'écrivent « _$!<Mother>!$_ » : on garde le mot. */
+    private fun appleLabel(raw: String): String = raw.removePrefix("_\$!<").removeSuffix(">!\$_").trim()
+
+    private fun knownPhone(l: String): PhoneKind? = when (l.lowercase()) {
+        "mobile", "cell", "iphone", "portable" -> PhoneKind.MOBILE
+        "home", "domicile" -> PhoneKind.HOME
+        "work", "travail" -> PhoneKind.WORK
+        "main", "principal" -> PhoneKind.MAIN
+        "other", "autre" -> PhoneKind.OTHER
+        else -> null
+    }
+
+    private fun knownRelation(l: String): RelationKind? {
+        val k = l.lowercase()
+        return RelationKind.entries.firstOrNull { it != RelationKind.CUSTOM && (it.name.lowercase().replace("_", "") == k.replace(" ", "") || it.label == k) }
+    }
+
+    private fun websiteKind(t: Set<String>): WebsiteKind = when {
+        "WORK" in t -> WebsiteKind.WORK
+        "HOME" in t -> WebsiteKind.HOME
+        "BLOG" in t -> WebsiteKind.BLOG
+        "PROFILE" in t -> WebsiteKind.PROFILE
+        "HOMEPAGE" in t || t.isEmpty() || "PREF" in t -> WebsiteKind.HOMEPAGE
+        else -> WebsiteKind.OTHER
+    }
+
+    private fun relationKind(t: Set<String>): RelationKind {
+        val norm = t.map { it.lowercase().replace("-", "").replace("_", "") }.toSet()
+        return RelationKind.entries.firstOrNull { it != RelationKind.CUSTOM && it.name.lowercase().replace("_", "") in norm }
+            ?: when {
+                "sibling" in norm -> RelationKind.RELATIVE
+                "kin" in norm -> RelationKind.RELATIVE
+                "colleague" in norm || "coworker" in norm -> RelationKind.FRIEND
+                else -> RelationKind.FRIEND
+            }
     }
 
     private fun phoneKind(t: Set<String>): PhoneKind = when {
@@ -336,21 +427,61 @@ object VCard {
 
     fun write(c: VCardContact): String {
         val sb = StringBuilder()
+        var item = 0
         fun line(s: String) = sb.append(fold(s)).append("\r\n")
+
+        /** Champ à libellé personnalisé : « itemN.PROP… » suivi de « itemN.X-ABLabel:… ». */
+        fun labeled(prop: String, custom: String?) {
+            if (custom.isNullOrBlank()) {
+                line(prop)
+            } else {
+                item++
+                line("item$item.$prop")
+                line("item$item.X-ABLabel:" + escape(custom))
+            }
+        }
         line("BEGIN:VCARD")
         line("VERSION:3.0")
         line("N:" + listOf(c.familyName, c.givenName, c.middleName, c.prefix, c.suffix).joinToString(";") { escape(it) })
         line("FN:" + escape(c.displayName))
         if (c.nickname.isNotBlank()) line("NICKNAME:" + escape(c.nickname))
-        if (c.organization.isNotBlank()) line("ORG:" + escape(c.organization))
+        if (c.phoneticGivenName.isNotBlank()) line("X-PHONETIC-FIRST-NAME:" + escape(c.phoneticGivenName))
+        if (c.phoneticFamilyName.isNotBlank()) line("X-PHONETIC-LAST-NAME:" + escape(c.phoneticFamilyName))
+        if (c.organization.isNotBlank() || c.department.isNotBlank()) {
+            line("ORG:" + escape(c.organization) + if (c.department.isNotBlank()) ";" + escape(c.department) else "")
+        }
         if (c.jobTitle.isNotBlank()) line("TITLE:" + escape(c.jobTitle))
-        for (p in c.phones) line("TEL;TYPE=${phoneTypes(p.kind)}:" + escape(p.number))
-        for (e in c.emails) line("EMAIL;TYPE=${emailTypes(e.kind)}:" + escape(e.address))
+        for (p in c.phones) labeled("TEL;TYPE=${phoneTypes(p.kind)}:" + escape(p.number), p.customLabel.takeIf { p.kind == PhoneKind.CUSTOM })
+        for (e in c.emails) labeled("EMAIL;TYPE=${emailTypes(e.kind)}:" + escape(e.address), e.customLabel.takeIf { e.kind == EmailKind.CUSTOM })
         for (a in c.addresses) {
             val type = when (a.kind) { AddressKind.WORK -> "WORK"; AddressKind.HOME -> "HOME"; else -> "OTHER" }
-            line("ADR;TYPE=$type:;;" + listOf(a.street, a.city, a.region, a.postcode, a.country).joinToString(";") { escape(it) })
+            labeled(
+                "ADR;TYPE=$type:;;" + listOf(a.street, a.city, a.region, a.postcode, a.country).joinToString(";") { escape(it) },
+                a.customLabel.takeIf { a.kind == AddressKind.CUSTOM },
+            )
+        }
+        for (w in c.websites) {
+            val type = when (w.kind) {
+                WebsiteKind.WORK -> ";TYPE=WORK"
+                WebsiteKind.HOME -> ";TYPE=HOME"
+                WebsiteKind.BLOG -> ";TYPE=BLOG"
+                WebsiteKind.PROFILE -> ";TYPE=PROFILE"
+                WebsiteKind.HOMEPAGE -> ";TYPE=HOMEPAGE"
+                else -> ";TYPE=OTHER"
+            }
+            labeled("URL$type:" + escape(w.url), w.customLabel.takeIf { w.kind == WebsiteKind.CUSTOM })
+        }
+        for (r in c.relations) {
+            val type = if (r.kind == RelationKind.CUSTOM) "" else ";TYPE=" + r.kind.name.lowercase().replace("_", "-")
+            labeled("RELATED;VALUE=text$type:" + escape(r.name), r.customLabel.takeIf { r.kind == RelationKind.CUSTOM })
         }
         c.birthday?.let { line("BDAY:" + it.toStorage()) }
+        for (d in c.dates) {
+            when (d.kind) {
+                DateKind.ANNIVERSARY -> line("X-ANNIVERSARY:" + d.date.toStorage())
+                else -> labeled("X-ABDATE:" + d.date.toStorage(), d.customLabel.takeIf { d.kind == DateKind.CUSTOM })
+            }
+        }
         if (c.note.isNotBlank()) line("NOTE:" + escape(c.note))
         c.photo?.let { line("PHOTO;ENCODING=b;TYPE=JPEG:" + Base64.getEncoder().encodeToString(it)) }
         line("END:VCARD")

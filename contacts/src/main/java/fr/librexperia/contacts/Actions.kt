@@ -50,6 +50,15 @@ object Actions {
     fun map(context: Context, address: String) =
         start(context, Intent(Intent.ACTION_VIEW, Uri.parse("geo:0,0?q=" + Uri.encode(address))), "Aucune app de plans")
 
+    /** Ouvre un site d'une fiche ; seuls http et https sont acceptés (pas de javascript:, intent:, file:…). */
+    fun openWeb(context: Context, url: String) {
+        if (!fr.librexperia.contacts.logic.isSafeWebUrl(url)) {
+            Toast.makeText(context, "Adresse non prise en charge", Toast.LENGTH_SHORT).show()
+            return
+        }
+        start(context, Intent(Intent.ACTION_VIEW, Uri.parse(url)).addCategory(Intent.CATEGORY_BROWSABLE), "Aucun navigateur")
+    }
+
     fun copy(context: Context, label: String, text: String) {
         val cm = context.getSystemService(ClipboardManager::class.java) ?: return
         cm.setPrimaryClip(ClipData.newPlainText(label, text))

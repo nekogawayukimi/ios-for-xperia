@@ -67,6 +67,13 @@ import fr.librexperia.contacts.data.PhotoChange
 import fr.librexperia.contacts.logic.AddressField
 import fr.librexperia.contacts.logic.AddressKind
 import fr.librexperia.contacts.logic.Birthday
+import fr.librexperia.contacts.logic.DateField
+import fr.librexperia.contacts.logic.DateKind
+import fr.librexperia.contacts.logic.RelationField
+import fr.librexperia.contacts.logic.RelationKind
+import fr.librexperia.contacts.logic.WebsiteField
+import fr.librexperia.contacts.logic.WebsiteKind
+import fr.librexperia.design.LibreSwitch
 import fr.librexperia.contacts.logic.ContactText
 import fr.librexperia.contacts.logic.EmailField
 import fr.librexperia.contacts.logic.EmailKind
@@ -108,8 +115,31 @@ fun ContactEditScreen(
     var saving by remember { mutableStateOf(false) }
     var preview by remember { mutableStateOf<ImageBitmap?>(null) }
     var dialog by remember { mutableStateOf<Pair<String?, List<Choice>>?>(null) }
-    var pickBirthday by remember { mutableStateOf(false) }
+    var pickDate by remember { mutableStateOf<Pair<Birthday?, (Birthday) -> Unit>?>(null) }
     var confirmCancel by remember { mutableStateOf(false) }
+    var customLabelFor by remember { mutableStateOf<((String) -> Unit)?>(null) }
+    val scroll = rememberScrollState()
+    // Champs facultatifs affichés à la demande (« ajouter un champ »).
+    var revealed by remember {
+        mutableStateOf(
+            buildSet {
+                if (draft.prefix.isNotBlank()) add(F_PREFIX)
+                if (draft.middleName.isNotBlank()) add(F_MIDDLE)
+                if (draft.suffix.isNotBlank()) add(F_SUFFIX)
+                if (draft.phoneticGivenName.isNotBlank()) add(F_PHON_GIVEN)
+                if (draft.phoneticFamilyName.isNotBlank()) add(F_PHON_FAMILY)
+                if (draft.nickname.isNotBlank()) add(F_NICK)
+                if (draft.jobTitle.isNotBlank()) add(F_TITLE)
+                if (draft.department.isNotBlank()) add(F_DEPT)
+            },
+        )
+    }
+
+    /** Menu de libellés avec « Personnalisé… » en dernier. */
+    fun <K> labels(title: String, kinds: List<K>, custom: K, label: (K) -> String, apply: (K, String?) -> Unit) {
+        dialog = title to kinds.filter { it != custom }.map { k -> Choice(label(k)) { apply(k, null) } } +
+            Choice("Personnalisé…") { customLabelFor = { l -> apply(custom, l) } }
+    }
 
     val photoPicker = rememberLauncherForActivityResult(ActivityResultContracts.PickVisualMedia()) { uri ->
         if (uri != null) {
@@ -143,7 +173,7 @@ fun ContactEditScreen(
             Modifier
                 .fillMaxSize()
                 .imePadding()
-                .verticalScroll(rememberScrollState())
+                .verticalScroll(scroll)
                 .statusBarsPadding()
                 .navigationBarsPadding()
                 .padding(horizontal = 16.dp),
@@ -183,12 +213,17 @@ fun ContactEditScreen(
             )
 
             Group {
+                if (F_PREFIX in revealed) FieldRow(draft.prefix, { draft = draft.copy(prefix = it) }, "Préfixe (Dr, Me…)", capitalize = true)
                 FieldRow(draft.givenName, { draft = draft.copy(givenName = it) }, "Prénom", capitalize = true)
+                if (F_PHON_GIVEN in revealed) FieldRow(draft.phoneticGivenName, { draft = draft.copy(phoneticGivenName = it) }, "Prénom phonétique", capitalize = true)
+                if (F_MIDDLE in revealed) FieldRow(draft.middleName, { draft = draft.copy(middleName = it) }, "Deuxième prénom", capitalize = true)
                 FieldRow(draft.familyName, { draft = draft.copy(familyName = it) }, "Nom", capitalize = true)
-                FieldRow(draft.organization, { draft = draft.copy(organization = it) }, "Entreprise", capitalize = true, divider = draft.organization.isNotBlank() || draft.jobTitle.isNotBlank())
-                if (draft.organization.isNotBlank() || draft.jobTitle.isNotBlank()) {
-                    FieldRow(draft.jobTitle, { draft = draft.copy(jobTitle = it) }, "Fonction", capitalize = true, divider = false)
-                }
+                if (F_PHON_FAMILY in revealed) FieldRow(draft.phoneticFamilyName, { draft = draft.copy(phoneticFamilyName = it) }, "Nom phonétique", capitalize = true)
+                if (F_SUFFIX in revealed) FieldRow(draft.suffix, { draft = draft.copy(suffix = it) }, "Suffixe (Jr, III…)", capitalize = true)
+                if (F_NICK in revealed) FieldRow(draft.nickname, { draft = draft.copy(nickname = it) }, "Surnom", capitalize = true)
+                if (F_TITLE in revealed) FieldRow(draft.jobTitle, { draft = draft.copy(jobTitle = it) }, "Fonction", capitalize = true)
+                if (F_DEPT in revealed) FieldRow(draft.department, { draft = draft.copy(department = it) }, "Service", capitalize = true)
+                FieldRow(draft.organization, { draft = draft.copy(organization = it) }, "Entreprise", capitalize = true, divider = false)
             }
 
             // Téléphones
@@ -198,8 +233,8 @@ fun ContactEditScreen(
                         label = item.value.displayLabel,
                         onRemove = { draft = draft.copy(phones = draft.phones.filterIndexed { j, _ -> j != i }) },
                         onLabel = {
-                            dialog = "Type de numéro" to PhoneKind.entries.filter { it != PhoneKind.CUSTOM }.map { k ->
-                                Choice(k.label) { draft = draft.copy(phones = draft.phones.replace(i) { it.copy(value = it.value.copy(kind = k, customLabel = null)) }) }
+                            labels("Type de numéro", PhoneKind.entries, PhoneKind.CUSTOM, { it.label }) { k, l ->
+                                draft = draft.copy(phones = draft.phones.replace(i) { it.copy(value = it.value.copy(kind = k, customLabel = l)) })
                             }
                         },
                     ) {
@@ -219,8 +254,8 @@ fun ContactEditScreen(
                         label = item.value.displayLabel,
                         onRemove = { draft = draft.copy(emails = draft.emails.filterIndexed { j, _ -> j != i }) },
                         onLabel = {
-                            dialog = "Type d'e-mail" to EmailKind.entries.filter { it != EmailKind.CUSTOM }.map { k ->
-                                Choice(k.label) { draft = draft.copy(emails = draft.emails.replace(i) { it.copy(value = it.value.copy(kind = k, customLabel = null)) }) }
+                            labels("Type d'e-mail", EmailKind.entries, EmailKind.CUSTOM, { it.label }) { k, l ->
+                                draft = draft.copy(emails = draft.emails.replace(i) { it.copy(value = it.value.copy(kind = k, customLabel = l)) })
                             }
                         },
                     ) {
@@ -243,8 +278,8 @@ fun ContactEditScreen(
                         label = item.value.displayLabel,
                         onRemove = { draft = draft.copy(addresses = draft.addresses.filterIndexed { j, _ -> j != i }) },
                         onLabel = {
-                            dialog = "Type d'adresse" to AddressKind.entries.filter { it != AddressKind.CUSTOM }.map { k ->
-                                Choice(k.label) { upd { it.copy(kind = k, customLabel = null) } }
+                            labels("Type d'adresse", AddressKind.entries, AddressKind.CUSTOM, { it.label }) { k, l ->
+                                upd { it.copy(kind = k, customLabel = l) }
                             }
                         },
                     ) {
@@ -261,23 +296,82 @@ fun ContactEditScreen(
                 AddRow("ajouter une adresse", divider = true) {
                     draft = draft.copy(addresses = draft.addresses + Item(AddressField(kind = if (draft.addresses.isEmpty()) AddressKind.HOME else AddressKind.WORK)))
                 }
+            }
+
+            // Anniversaire et autres dates
+            Group {
                 val b = draft.birthday
+                val setBirthday: (Birthday) -> Unit = { draft = draft.copy(birthday = it) }
                 if (b != null) {
                     ListFieldRow(
                         label = "anniversaire",
                         onRemove = { draft = draft.copy(birthday = null) },
-                        onLabel = { pickBirthday = true },
-                        divider = false,
+                        onLabel = { pickDate = b to setBirthday },
                     ) {
-                        Text(
-                            b.display(),
-                            style = Libre.type.body,
-                            color = Libre.colors.textPrimary,
-                            modifier = Modifier.fillMaxWidth().clickable { pickBirthday = true },
-                        )
+                        DateText(b) { pickDate = b to setBirthday }
                     }
                 } else {
-                    AddRow("ajouter un anniversaire", divider = false) { pickBirthday = true }
+                    AddRow("ajouter un anniversaire", divider = true) { pickDate = null to setBirthday }
+                }
+                draft.dates.forEachIndexed { i, item ->
+                    val setDate: (Birthday) -> Unit = { nd -> draft = draft.copy(dates = draft.dates.replace(i) { it.copy(value = it.value.copy(date = nd)) }) }
+                    ListFieldRow(
+                        label = item.value.displayLabel,
+                        onRemove = { draft = draft.copy(dates = draft.dates.filterIndexed { j, _ -> j != i }) },
+                        onLabel = {
+                            labels("Type de date", DateKind.entries, DateKind.CUSTOM, { it.label }) { k, l ->
+                                draft = draft.copy(dates = draft.dates.replace(i) { it.copy(value = it.value.copy(kind = k, customLabel = l)) })
+                            }
+                        },
+                    ) {
+                        DateText(item.value.date) { pickDate = item.value.date to setDate }
+                    }
+                }
+                AddRow("ajouter une date") {
+                    pickDate = null to { nd: Birthday ->
+                        val kind = if (draft.dates.any { it.value.kind == DateKind.ANNIVERSARY }) DateKind.OTHER else DateKind.ANNIVERSARY
+                        draft = draft.copy(dates = draft.dates + Item(DateField(nd, kind)))
+                    }
+                }
+            }
+
+            // Sites web
+            Group {
+                draft.websites.forEachIndexed { i, item ->
+                    ListFieldRow(
+                        label = item.value.displayLabel,
+                        onRemove = { draft = draft.copy(websites = draft.websites.filterIndexed { j, _ -> j != i }) },
+                        onLabel = {
+                            labels("Type de site", WebsiteKind.entries, WebsiteKind.CUSTOM, { it.label }) { k, l ->
+                                draft = draft.copy(websites = draft.websites.replace(i) { it.copy(value = it.value.copy(kind = k, customLabel = l)) })
+                            }
+                        },
+                    ) {
+                        InlineField(item.value.url, { v -> draft = draft.copy(websites = draft.websites.replace(i) { it.copy(value = it.value.copy(url = v)) }) }, "Site web", KeyboardType.Uri)
+                    }
+                }
+                AddRow("ajouter un site web") {
+                    draft = draft.copy(websites = draft.websites + Item(WebsiteField("", if (draft.websites.isEmpty()) WebsiteKind.HOMEPAGE else WebsiteKind.OTHER)))
+                }
+            }
+
+            // Relations
+            Group {
+                draft.relations.forEachIndexed { i, item ->
+                    ListFieldRow(
+                        label = item.value.displayLabel,
+                        onRemove = { draft = draft.copy(relations = draft.relations.filterIndexed { j, _ -> j != i }) },
+                        onLabel = {
+                            labels("Relation", RelationKind.entries, RelationKind.CUSTOM, { it.label }) { k, l ->
+                                draft = draft.copy(relations = draft.relations.replace(i) { it.copy(value = it.value.copy(kind = k, customLabel = l)) })
+                            }
+                        },
+                    ) {
+                        InlineField(item.value.name, { v -> draft = draft.copy(relations = draft.relations.replace(i) { it.copy(value = it.value.copy(name = v)) }) }, "Nom", capitalize = true)
+                    }
+                }
+                AddRow("ajouter une relation") {
+                    draft = draft.copy(relations = draft.relations + Item(RelationField("", RelationKind.SPOUSE)))
                 }
             }
 
@@ -285,6 +379,16 @@ fun ContactEditScreen(
             Group {
                 Box(Modifier.fillMaxWidth().heightIn(min = 88.dp).padding(horizontal = 16.dp, vertical = 12.dp)) {
                     InlineField(draft.note, { draft = draft.copy(note = it) }, "Notes", singleLine = false, capitalize = true)
+                }
+            }
+
+            // Champs facultatifs
+            val hidden = OPTIONAL_FIELDS.filter { it.first !in revealed }
+            if (hidden.isNotEmpty()) {
+                Group {
+                    AddRow("ajouter un champ") {
+                        dialog = "Ajouter un champ" to hidden.map { (key, label) -> Choice(label) { revealed = revealed + key } }
+                    }
                 }
             }
 
@@ -338,6 +442,7 @@ fun ContactEditScreen(
             Spacer(Modifier.height(24.dp))
         }
 
+        TopBarBackground(scrolled = scroll.value > 40) {
         Row(
             Modifier
                 .fillMaxWidth()
@@ -366,6 +471,7 @@ fun ContactEditScreen(
                 }
             })
         }
+        }
     }
 
     dialog?.let { (title, choices) -> ChoiceDialog(title, choices, onDismiss = { dialog = null }) }
@@ -377,10 +483,16 @@ fun ContactEditScreen(
             onDismiss = { confirmCancel = false },
         )
     }
-    if (pickBirthday) {
-        BirthdayPicker(draft.birthday, onDismiss = { pickBirthday = false }) {
-            draft = draft.copy(birthday = it)
-            pickBirthday = false
+    pickDate?.let { (start, apply) ->
+        DatePickDialog(start, onDismiss = { pickDate = null }) {
+            apply(it)
+            pickDate = null
+        }
+    }
+    customLabelFor?.let { apply ->
+        TextInputDialog("Libellé personnalisé", "", "Libellé", "OK", onDismiss = { customLabelFor = null }) {
+            apply(it)
+            customLabelFor = null
         }
     }
 }
@@ -508,13 +620,45 @@ private fun RoundBadge(icon: androidx.compose.ui.graphics.vector.ImageVector, co
     }
 }
 
+@Composable
+private fun DateText(date: Birthday, onClick: () -> Unit) {
+    Text(
+        date.display(),
+        style = Libre.type.body,
+        color = Libre.colors.textPrimary,
+        modifier = Modifier.fillMaxWidth().clickable(role = Role.Button, onClick = onClick),
+    )
+}
+
+private const val F_PREFIX = "prefix"
+private const val F_MIDDLE = "middle"
+private const val F_SUFFIX = "suffix"
+private const val F_PHON_GIVEN = "phonGiven"
+private const val F_PHON_FAMILY = "phonFamily"
+private const val F_NICK = "nick"
+private const val F_TITLE = "title"
+private const val F_DEPT = "dept"
+
+private val OPTIONAL_FIELDS = listOf(
+    F_PREFIX to "Préfixe",
+    F_MIDDLE to "Deuxième prénom",
+    F_SUFFIX to "Suffixe",
+    F_PHON_GIVEN to "Prénom phonétique",
+    F_PHON_FAMILY to "Nom phonétique",
+    F_NICK to "Surnom",
+    F_TITLE to "Fonction",
+    F_DEPT to "Service",
+)
+
+/** Sélecteur de date, avec option « sans l'année » (anniversaire dont on ignore l'année). */
 @OptIn(ExperimentalMaterial3Api::class)
 @Composable
-private fun BirthdayPicker(initial: Birthday?, onDismiss: () -> Unit, onPick: (Birthday) -> Unit) {
+private fun DatePickDialog(initial: Birthday?, onDismiss: () -> Unit, onPick: (Birthday) -> Unit) {
     val start = initial?.let { LocalDate.of(it.year ?: 2000, it.month, it.day) } ?: LocalDate.of(1990, 1, 1)
     val state = rememberDatePickerState(
         initialSelectedDateMillis = start.atStartOfDay(ZoneOffset.UTC).toInstant().toEpochMilli(),
     )
+    var noYear by remember { mutableStateOf(initial != null && initial.year == null) }
     DatePickerDialog(
         onDismissRequest = onDismiss,
         confirmButton = {
@@ -522,7 +666,7 @@ private fun BirthdayPicker(initial: Birthday?, onDismiss: () -> Unit, onPick: (B
                 val ms = state.selectedDateMillis
                 if (ms != null) {
                     val d = Instant.ofEpochMilli(ms).atZone(ZoneOffset.UTC).toLocalDate()
-                    onPick(Birthday(d.year, d.monthValue, d.dayOfMonth))
+                    onPick(Birthday(if (noYear) null else d.year, d.monthValue, d.dayOfMonth))
                 } else {
                     onDismiss()
                 }
@@ -530,6 +674,13 @@ private fun BirthdayPicker(initial: Birthday?, onDismiss: () -> Unit, onPick: (B
         },
         dismissButton = { TextButton(onClick = onDismiss) { Text("Annuler", color = Libre.colors.accent) } },
     ) {
-        DatePicker(state = state)
+        DatePicker(state = state, modifier = Modifier.weight(1f, fill = false))
+        Row(
+            Modifier.fillMaxWidth().padding(horizontal = 24.dp, vertical = 8.dp),
+            verticalAlignment = Alignment.CenterVertically,
+        ) {
+            Text("Sans l'année", style = Libre.type.body, color = Libre.colors.textPrimary, modifier = Modifier.weight(1f))
+            LibreSwitch(noYear, { noYear = it })
+        }
     }
 }
