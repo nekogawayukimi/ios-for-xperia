@@ -7,7 +7,36 @@ object LayoutOps {
     fun remove(layout: HomeLayout, id: String): HomeLayout = layout.copy(
         pages = layout.pages.map { p -> p.filterNot { it.id == id } },
         dock = layout.dock.filterNot { "app:" + it.encode() == id },
+        today = layout.today.filterNot { it.id == id },
     )
+
+    /** Remet chaque page dans la grille (débordements vers la page suivante). */
+    fun normalize(layout: HomeLayout, cols: Int, rows: Int): HomeLayout =
+        layout.copy(pages = GridPacker.normalize(layout.pages, cols, rows))
+
+    /** Pose un widget en haut de la page [page] (comme sur iOS) ; le reste glisse vers la suite. */
+    fun addWidget(layout: HomeLayout, widget: HomeItem.Widget, page: Int, cols: Int, rows: Int): HomeLayout {
+        val pages = layout.pages.toMutableList()
+        while (pages.size <= page) pages += emptyList<HomeItem>()
+        pages[page] = listOf(widget) + pages[page]
+        return normalize(layout.copy(pages = pages), cols, rows)
+    }
+
+    /** Ajoute un widget en haut de la page « Aujourd'hui ». */
+    fun addTodayWidget(layout: HomeLayout, widget: HomeItem.Widget): HomeLayout =
+        layout.copy(today = listOf(widget) + layout.today.filterNot { it.id == widget.id })
+
+    /** Change la taille d'un widget, où qu'il soit. */
+    fun resizeWidget(layout: HomeLayout, id: String, spanX: Int, spanY: Int, cols: Int, rows: Int): HomeLayout {
+        fun HomeItem.resized(): HomeItem = if (this is HomeItem.Widget && this.id == id) copy(spanX = spanX, spanY = spanY) else this
+        return normalize(
+            layout.copy(
+                pages = layout.pages.map { p -> p.map { it.resized() } },
+                today = layout.today.map { it.resized() as HomeItem.Widget },
+            ),
+            cols, rows,
+        )
+    }
 
     /** Pose [item] à la place [index] de la page [page] (page nouvelle si page == nombre de pages). */
     fun placeOnPage(layout: HomeLayout, item: HomeItem, page: Int, index: Int): HomeLayout {
@@ -36,7 +65,7 @@ object LayoutOps {
     fun dropOnto(layout: HomeLayout, dragged: HomeItem, targetId: String, nameFor: (List<AppKey>) -> String): HomeLayout {
         val draggedKeys = when (dragged) {
             is HomeItem.App -> listOf(dragged.key)
-            is HomeItem.Folder -> return layout
+            is HomeItem.Folder, is HomeItem.Widget -> return layout
         }
         val base = remove(layout, dragged.id)
         val pages = base.pages.map { page ->
@@ -48,6 +77,7 @@ object LayoutOps {
                         HomeItem.Folder(HomeItem.newFolderId(), nameFor(keys), keys)
                     }
                     is HomeItem.Folder -> item.copy(apps = item.apps + draggedKeys.filter { it !in item.apps })
+                    is HomeItem.Widget -> return layout
                 }
             }
         }
@@ -83,6 +113,6 @@ object LayoutOps {
     fun removeFromHome(layout: HomeLayout, item: HomeItem): HomeLayout = remove(layout, item.id).let { it.copy(pages = it.pages.compactPages()) }
 
     /** Ajoute une app à l'accueil depuis la Bibliothèque. */
-    fun addToHome(layout: HomeLayout, key: AppKey, capacity: Int): HomeLayout =
-        if (key in layout.allKeys()) layout else layout.withAppAppended(key, capacity)
+    fun addToHome(layout: HomeLayout, key: AppKey, cols: Int, rows: Int): HomeLayout =
+        if (key in layout.allKeys()) layout else layout.withAppAppended(key, cols, rows)
 }

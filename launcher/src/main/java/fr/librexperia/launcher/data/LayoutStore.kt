@@ -30,12 +30,18 @@ class LayoutStore(
     private val _layout = MutableStateFlow(HomeLayout())
     val layout: StateFlow<HomeLayout> = _layout
     @Volatile private var loaded = false
+
+    /** Vrai quand la disposition enregistrée a été relue sans erreur (ou n'existait pas). */
+    @Volatile var readCleanly = false
+        private set
     private val lock = Any()
 
     init {
         scope.launch {
             mutex.withLock {
-                _layout.value = readFile() ?: HomeLayout()
+                val read = readFile()
+                _layout.value = read ?: HomeLayout()
+                readCleanly = read != null || !file.exists()
                 loaded = true
             }
             combine(apps.apps, apps.loaded) { list, ok -> list to ok }.collect { (list, ok) ->
@@ -104,7 +110,7 @@ class LayoutStore(
                 val fresh = installed - placed - known
                 // L'icône « Réglages Libre Xperia » est toujours ajoutée à l'accueil à sa première apparition.
                 val toAdd = if (s.newAppsOnHome) fresh else fresh.filter { it.className.endsWith(".SettingsLauncher") }.toSet()
-                for (k in list.filter { it.key in toAdd }.map { it.key }) l = l.withAppAppended(k, capacity)
+                for (k in list.filter { it.key in toAdd }.map { it.key }) l = l.withAppAppended(k, s.columns, s.rows)
             }
             _layout.value = l
             layout = l
