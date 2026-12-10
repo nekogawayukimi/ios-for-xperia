@@ -66,7 +66,7 @@ class ReminderReceiver : BroadcastReceiver() {
                         .addFlags(Intent.FLAG_ACTIVITY_NEW_TASK)
                     val pi = PendingIntent.getActivity(context, (id xor begin).toInt(), open, PendingIntent.FLAG_IMMUTABLE or PendingIntent.FLAG_UPDATE_CURRENT)
                     val n = NotificationCompat.Builder(context, CHANNEL)
-                        .setSmallIcon(fr.librexperia.design.R.drawable.ic_app_calendar_fg)
+                        .setSmallIcon(fr.librexperia.design.R.drawable.ic_app_calendar_mono)
                         .setContentTitle(title)
                         .setContentText(whenText + (location?.let { " · $it" } ?: ""))
                         .setCategory(NotificationCompat.CATEGORY_EVENT)

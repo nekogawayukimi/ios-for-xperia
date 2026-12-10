@@ -1,0 +1,8 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!-- Généré par tools/gen_icons.py : ne pas modifier à la main. -->
+<vector xmlns:android="http://schemas.android.com/apk/res/android"
+    xmlns:aapt="http://schemas.android.com/aapt"
+    android:width="108dp" android:height="108dp"
+    android:viewportWidth="108" android:viewportHeight="108">
+    <path android:pathData="M45,27h18a10,10 0 0,1 10,10v34a10,10 0 0,1 -10,10h-18a10,10 0 0,1 -10,-10v-34a10,10 0 0,1 10,-10zM44.5,32.5h19a4,4 0 0,1 4,4v4a4,4 0 0,1 -4,4h-19a4,4 0 0,1 -4,-4v-4a4,4 0 0,1 4,-4zM43.5,50h6a3,3 0 0,1 3,3v1a3,3 0 0,1 -3,3h-6a3,3 0 0,1 -3,-3v-1a3,3 0 0,1 3,-3zM58.5,50h6a3,3 0 0,1 3,3v1a3,3 0 0,1 -3,3h-6a3,3 0 0,1 -3,-3v-1a3,3 0 0,1 3,-3zM43.5,59.8h6a3,3 0 0,1 3,3v1a3,3 0 0,1 -3,3h-6a3,3 0 0,1 -3,-3v-1a3,3 0 0,1 3,-3zM58.5,59.8h6a3,3 0 0,1 3,3v1a3,3 0 0,1 -3,3h-6a3,3 0 0,1 -3,-3v-1a3,3 0 0,1 3,-3zM43.5,69.6h6a3,3 0 0,1 3,3v1a3,3 0 0,1 -3,3h-6a3,3 0 0,1 -3,-3v-1a3,3 0 0,1 3,-3zM58.5,69.6h6a3,3 0 0,1 3,3v1a3,3 0 0,1 -3,3h-6a3,3 0 0,1 -3,-3v-1a3,3 0 0,1 3,-3z" android:fillColor="#FFFFFFFF" android:fillType="evenOdd" />
+</vector>
