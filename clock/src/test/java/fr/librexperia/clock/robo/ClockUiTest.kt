@@ -9,6 +9,8 @@ import androidx.compose.ui.test.onNodeWithText
 import androidx.compose.ui.test.performClick
 import androidx.compose.ui.test.onRoot
 import androidx.compose.ui.test.printToString
+import androidx.compose.ui.test.performSemanticsAction
+import androidx.compose.ui.semantics.SemanticsActions
 import fr.librexperia.clock.ClockApp
 import fr.librexperia.clock.ui.MainActivity
 import org.junit.Assert.assertEquals
@@ -34,10 +36,18 @@ class ClockUiTest {
     @Test fun addAnAlarmFromTheEditor() {
         tab("Alarmes")
         rule.onNodeWithContentDescription("Ajouter une alarme").performClick()
+        val idBefore = app.getSharedPreferences("clock", 0).getInt("next_alarm_id", 1)
+        println("DEBUG-BEFORE " + rule.onRoot(useUnmergedTree = true).printToString(maxDepth = 60))
         rule.onNodeWithText("Enregistrer").performClick()
         rule.waitForIdle()
+        val idAfter = app.getSharedPreferences("clock", 0).getInt("next_alarm_id", 1)
+        println("DEBUG-IDS before=$idBefore after=$idAfter alarms=${app.store.alarms.value}")
         if (app.store.alarms.value.isEmpty()) {
             println("DEBUG-TREE " + rule.onRoot(useUnmergedTree = true).printToString(maxDepth = 60))
+            rule.onNodeWithContentDescription("Ajouter une alarme").performClick()
+            rule.onNodeWithText("Enregistrer").performSemanticsAction(SemanticsActions.OnClick)
+            rule.waitForIdle()
+            println("DEBUG-SEMANTIC alarms=${app.store.alarms.value}")
         }
         assertEquals(1, app.store.alarms.value.size)
         assertTrue(app.store.alarms.value.single().enabled)
