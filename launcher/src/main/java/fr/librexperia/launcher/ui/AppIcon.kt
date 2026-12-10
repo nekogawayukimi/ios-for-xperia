@@ -1,5 +1,6 @@
 package fr.librexperia.launcher.ui
 
+import androidx.compose.foundation.border
 import androidx.compose.animation.core.Animatable
 import androidx.compose.animation.core.FastOutSlowInEasing
 import androidx.compose.animation.core.LinearEasing
@@ -96,7 +97,9 @@ fun AppIconImage(key: AppKey, size: Dp, prefs: LauncherPrefs, modifier: Modifier
         modifier
             .size(size)
             .shadow(if (prefs.iconStyle == IconStyle.Clear) 0.dp else 3.dp, AppIconShape, clip = false)
-            .then(if (prefs.iconStyle == IconStyle.Clear) Modifier.glass(AppIconShape, GlassStyle.onWallpaper(prefs.glassAlpha)) else Modifier.clip(AppIconShape)),
+            .then(if (prefs.iconStyle == IconStyle.Clear) Modifier.glass(AppIconShape, GlassStyle.onWallpaper(prefs.glassAlpha)) else Modifier.clip(AppIconShape))
+            // Liseré de verre transparent (environ 1 % de la taille, alpha 0,28), identique en thème clair et sombre.
+            .border((size * 0.013f).coerceAtLeast(0.6.dp), Color.White.copy(alpha = 0.28f), AppIconShape),
     ) {
         val img = image
         if (img != null) {

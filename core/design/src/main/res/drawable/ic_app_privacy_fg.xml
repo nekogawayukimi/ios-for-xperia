@@ -1,0 +1,12 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!-- Généré par tools/gen_icons.py : ne pas modifier à la main. -->
+<vector xmlns:android="http://schemas.android.com/apk/res/android"
+    xmlns:aapt="http://schemas.android.com/aapt"
+    android:width="108dp" android:height="108dp"
+    android:viewportWidth="108" android:viewportHeight="108">
+    <group android:translateY="1.4">
+        <path android:pathData="M54,26.97c0.64,0,1.27,0.11,1.91,0.32l17.49,6.15c1.7,0.64,2.86,2.23,2.86,4.03v13.57c0,13.99,-8.8,23.74,-20.78,28.94c-0.95,0.42,-2.01,0.42,-2.97,0c-11.98,-5.19,-20.78,-14.95,-20.78,-28.94v-13.57c0,-1.8,1.17,-3.39,2.86,-4.03l17.49,-6.15c0.64,-0.21,1.27,-0.32,1.91,-0.32zM50.82,55.27a6.36,6.36,0,1,1,6.36,0l1.59,8.8a1.59,1.59,0,0,1,-1.59,1.8h-6.36a1.59,1.59,0,0,1,-1.59,-1.8z" android:fillColor="#24000000" android:fillType="evenOdd" />
+    </group>
+    <path android:pathData="M54,26.97c0.64,0,1.27,0.11,1.91,0.32l17.49,6.15c1.7,0.64,2.86,2.23,2.86,4.03v13.57c0,13.99,-8.8,23.74,-20.78,28.94c-0.95,0.42,-2.01,0.42,-2.97,0c-11.98,-5.19,-20.78,-14.95,-20.78,-28.94v-13.57c0,-1.8,1.17,-3.39,2.86,-4.03l17.49,-6.15c0.64,-0.21,1.27,-0.32,1.91,-0.32zM50.82,55.27a6.36,6.36,0,1,1,6.36,0l1.59,8.8a1.59,1.59,0,0,1,-1.59,1.8h-6.36a1.59,1.59,0,0,1,-1.59,-1.8z" android:fillColor="#FFFFFFFF" android:fillType="evenOdd" />
+    <path android:pathData="M54,26.97c-0.64,0,-1.27,0.11,-1.91,0.32l-17.49,6.15c-1.7,0.64,-2.86,2.23,-2.86,4.03v13.57c0,13.99,8.8,23.74,20.78,28.94c0.48,0.21,0.95,0.32,1.48,0.32zM50.82,55.27a6.36,6.36,0,1,1,6.36,0l1.59,8.8a1.59,1.59,0,0,1,-1.59,1.8h-6.36a1.59,1.59,0,0,1,-1.59,-1.8z" android:fillColor="#14000000" android:fillType="evenOdd" />
+</vector>

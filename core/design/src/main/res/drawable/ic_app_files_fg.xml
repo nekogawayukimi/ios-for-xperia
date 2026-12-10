@@ -1,11 +1,12 @@
 <?xml version="1.0" encoding="utf-8"?>
+<!-- Généré par tools/gen_icons.py : ne pas modifier à la main. -->
 <vector xmlns:android="http://schemas.android.com/apk/res/android"
+    xmlns:aapt="http://schemas.android.com/aapt"
     android:width="108dp" android:height="108dp"
     android:viewportWidth="108" android:viewportHeight="108">
-    <group android:scaleX="1.5" android:scaleY="1.5"
-        android:translateX="36.0" android:translateY="36.0">
-        <path android:pathData="M3.5 7A1.5 1.5 0 0 1 5 5.5h4.5l2 2H19A1.5 1.5 0 0 1 20.5 9v8.5A1.5 1.5 0 0 1 19 19H5a1.5 1.5 0 0 1-1.5-1.5z"
-            android:strokeColor="#FFFFFF" android:strokeWidth="1.9"
-            android:strokeLineCap="round" android:strokeLineJoin="round" />
+    <group android:translateY="1.4">
+        <path android:pathData="M34.92,42.34h38.16a6.36,6.36,0,0,1,6.36,6.36v21.2a6.36,6.36,0,0,1,-6.36,6.36h-38.16a6.36,6.36,0,0,1,-6.36,-6.36v-21.2a6.36,6.36,0,0,1,6.36,-6.36z" android:fillColor="#24000000" />
     </group>
+    <path android:pathData="M34.92,28.56h10.07c1.8,0,3.39,0.85,4.45,2.23l2.76,3.6h21.94c3.5,0,6.36,2.86,6.36,6.36v28.09c0,3.5,-2.86,6.36,-6.36,6.36h-38.16c-3.5,0,-6.36,-2.86,-6.36,-6.36V34.92c0,-3.5,2.86,-6.36,6.36,-6.36z" android:fillColor="#80FFFFFF" />
+    <path android:pathData="M34.92,42.34h38.16a6.36,6.36,0,0,1,6.36,6.36v21.2a6.36,6.36,0,0,1,-6.36,6.36h-38.16a6.36,6.36,0,0,1,-6.36,-6.36v-21.2a6.36,6.36,0,0,1,6.36,-6.36z" android:fillColor="#FFFFFFFF" />
 </vector>
