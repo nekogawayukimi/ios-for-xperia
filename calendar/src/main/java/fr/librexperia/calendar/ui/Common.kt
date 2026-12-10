@@ -167,7 +167,7 @@ fun TextAction(text: String, onClick: () -> Unit, modifier: Modifier = Modifier,
         modifier = modifier
             .clip(RoundedCornerShape(8.dp))
             .clickable(enabled = enabled, role = Role.Button, onClick = onClick)
-            .padding(horizontal = 6.dp, vertical = 8.dp),
+            .padding(horizontal = 8.dp, vertical = 12.dp),
     )
 }
 

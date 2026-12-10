@@ -26,6 +26,16 @@ data class AgendaSettings(
     /** Notifications de rappel affichées par cette app (désactivées par défaut). */
     val reminderNotifications: Boolean = false,
     val showWeekNumbers: Boolean = false,
+    /** La semaine commence le dimanche (lundi par défaut). */
+    val weekStartsSunday: Boolean = false,
+    /** Durée par défaut d'un nouvel événement, en minutes. */
+    val defaultDuration: Int = 60,
+    /** Afficher les événements auxquels on a répondu « Refuser ». */
+    val showDeclined: Boolean = true,
+    /** Vue Mois : titres des événements dans les cases plutôt qu'un point. */
+    val monthDetails: Boolean = false,
+    /** Hauteur d'une heure dans les vues Jour et Semaine (dp), réglée en pinçant. */
+    val hourHeight: Int = 60,
 )
 
 class AgendaPrefs(private val context: Context) {
@@ -36,6 +46,11 @@ class AgendaPrefs(private val context: Context) {
         val DEFAULT_CALENDAR = longPreferencesKey("agenda_default_calendar")
         val REMINDERS = booleanPreferencesKey("agenda_reminder_notifications")
         val WEEK_NUMBERS = booleanPreferencesKey("agenda_week_numbers")
+        val WEEK_SUNDAY = booleanPreferencesKey("agenda_week_sunday")
+        val DURATION = intPreferencesKey("agenda_default_duration")
+        val DECLINED = booleanPreferencesKey("agenda_show_declined")
+        val MONTH_DETAILS = booleanPreferencesKey("agenda_month_details")
+        val HOUR_HEIGHT = intPreferencesKey("agenda_hour_height")
     }
 
     private fun read(p: Preferences) = AgendaSettings(
@@ -46,6 +61,11 @@ class AgendaPrefs(private val context: Context) {
         defaultCalendar = p[Keys.DEFAULT_CALENDAR] ?: -1,
         reminderNotifications = p[Keys.REMINDERS] ?: false,
         showWeekNumbers = p[Keys.WEEK_NUMBERS] ?: false,
+        weekStartsSunday = p[Keys.WEEK_SUNDAY] ?: false,
+        defaultDuration = p[Keys.DURATION] ?: 60,
+        showDeclined = p[Keys.DECLINED] ?: true,
+        monthDetails = p[Keys.MONTH_DETAILS] ?: false,
+        hourHeight = (p[Keys.HOUR_HEIGHT] ?: 60).coerceIn(36, 140),
     )
 
     val settings: Flow<AgendaSettings> = context.libreDataStore.data.map(::read)
@@ -67,6 +87,11 @@ class AgendaPrefs(private val context: Context) {
     suspend fun setDefaultCalendar(id: Long) = context.libreDataStore.edit { it[Keys.DEFAULT_CALENDAR] = id }
     suspend fun setReminderNotifications(on: Boolean) = context.libreDataStore.edit { it[Keys.REMINDERS] = on }
     suspend fun setWeekNumbers(on: Boolean) = context.libreDataStore.edit { it[Keys.WEEK_NUMBERS] = on }
+    suspend fun setWeekStartsSunday(on: Boolean) = context.libreDataStore.edit { it[Keys.WEEK_SUNDAY] = on }
+    suspend fun setDefaultDuration(minutes: Int) = context.libreDataStore.edit { it[Keys.DURATION] = minutes }
+    suspend fun setShowDeclined(on: Boolean) = context.libreDataStore.edit { it[Keys.DECLINED] = on }
+    suspend fun setMonthDetails(on: Boolean) = context.libreDataStore.edit { it[Keys.MONTH_DETAILS] = on }
+    suspend fun setHourHeight(dp: Int) = context.libreDataStore.edit { it[Keys.HOUR_HEIGHT] = dp.coerceIn(36, 140) }
 
     companion object {
         @Volatile private var instance: AgendaPrefs? = null

@@ -1,5 +1,13 @@
 package fr.librexperia.calendar.ui
 
+import androidx.compose.ui.text.style.TextOverflow
+import androidx.compose.foundation.layout.heightIn
+import fr.librexperia.design.pressScaleEffect
+import fr.librexperia.design.glass
+import androidx.compose.ui.semantics.contentDescription
+import androidx.compose.ui.semantics.semantics
+import androidx.compose.ui.semantics.Role
+import androidx.compose.foundation.interaction.MutableInteractionSource
 import androidx.compose.foundation.Canvas
 import androidx.compose.foundation.ExperimentalFoundationApi
 import androidx.compose.foundation.background
@@ -73,7 +81,7 @@ fun AgendaTopBar(env: AgendaEnv, back: String?, onBack: () -> Unit, showToday: B
     ) {
         if (back != null) GlassTextPill(back, onBack, back = true)
         Spacer(Modifier.weight(1f))
-        if (showToday) GlassTextPill("Aujourd'hui", { state.goTo(today) }, color = Libre.colors.textPrimary)
+        if (showToday) TodayButton(today.dayOfMonth) { state.goTo(today) }
         GlassCircleButton(AgendaIcons.Stack, "Agendas et réglages", { state.calendarsOpen = true })
         GlassCircleButton(LibreIcons.Search, "Rechercher", {
             state.tab = 1
@@ -140,7 +148,7 @@ private fun MonthPage(env: AgendaEnv, month: YearMonth, today: LocalDate) {
                 Text(
                     l, modifier = Modifier.weight(1f), textAlign = TextAlign.Center,
                     style = Libre.type.footnote.copy(fontWeight = FontWeight.SemiBold),
-                    color = if (i >= 5) Libre.colors.textTertiary else Libre.colors.textSecondary,
+                    color = if (DateMath.isWeekend(DateMath.weekOrder()[i])) Libre.colors.textTertiary else Libre.colors.textSecondary,
                 )
             }
         }
@@ -161,7 +169,8 @@ private fun MonthPage(env: AgendaEnv, month: YearMonth, today: LocalDate) {
                                 day = d,
                                 isToday = d == today,
                                 isSelected = d == selected,
-                                hasEvents = !days[d].isNullOrEmpty(),
+                                events = days[d].orEmpty(),
+                                details = env.settings.monthDetails,
                                 onClick = {
                                     if (d == state.selected) state.goTo(d, ViewMode.Day) else state.selected = d
                                 },
@@ -185,7 +194,15 @@ private fun MonthPage(env: AgendaEnv, month: YearMonth, today: LocalDate) {
 
 @OptIn(ExperimentalFoundationApi::class)
 @Composable
-private fun DayCell(day: LocalDate, isToday: Boolean, isSelected: Boolean, hasEvents: Boolean, onClick: () -> Unit, onLongClick: () -> Unit) {
+private fun DayCell(
+    day: LocalDate,
+    isToday: Boolean,
+    isSelected: Boolean,
+    events: List<Occurrence>,
+    details: Boolean,
+    onClick: () -> Unit,
+    onLongClick: () -> Unit,
+) {
     val fill = when {
         isToday -> AgendaColors.TodayFill
         isSelected -> Libre.colors.textPrimary
@@ -194,14 +211,15 @@ private fun DayCell(day: LocalDate, isToday: Boolean, isSelected: Boolean, hasEv
     val textColor = when {
         isToday -> Color.White
         isSelected -> Libre.colors.background
-        day.dayOfWeek.value >= 6 -> Libre.colors.textSecondary
+        DateMath.isWeekend(day.dayOfWeek) -> Libre.colors.textSecondary
         else -> Libre.colors.textPrimary
     }
     Column(
         Modifier
             .clip(RoundedCornerShape(12.dp))
             .combinedClickable(onClick = onClick, onLongClick = onLongClick, onClickLabel = DateMath.longDate(day))
-            .padding(horizontal = 4.dp, vertical = 2.dp),
+            .then(if (details) Modifier.fillMaxWidth().heightIn(min = 92.dp) else Modifier)
+            .padding(horizontal = if (details) 1.dp else 4.dp, vertical = 2.dp),
         horizontalAlignment = Alignment.CenterHorizontally,
     ) {
         Box(Modifier.size(36.dp).clip(CircleShape).background(fill), contentAlignment = Alignment.Center) {
@@ -212,7 +230,28 @@ private fun DayCell(day: LocalDate, isToday: Boolean, isSelected: Boolean, hasEv
             )
         }
         Spacer(Modifier.height(3.dp))
-        Box(Modifier.size(5.dp).clip(CircleShape).background(if (hasEvents) Libre.colors.textTertiary else Color.Transparent))
+        if (!details) {
+            Box(Modifier.size(5.dp).clip(CircleShape).background(if (events.isNotEmpty()) Libre.colors.textTertiary else Color.Transparent))
+        } else {
+            // Mode « détails » : les titres des premiers événements, puis « +N ».
+            val shown = if (events.size > 3) events.take(2) else events
+            shown.forEach { o ->
+                val c = AgendaColors.event(o.color)
+                Text(
+                    o.title.ifBlank { "Sans titre" },
+                    style = Libre.type.caption.copy(fontSize = 10.sp, fontWeight = FontWeight.Medium),
+                    color = if (o.allDay) Color.White else c,
+                    maxLines = 1,
+                    overflow = TextOverflow.Clip,
+                    modifier = Modifier.fillMaxWidth().padding(top = 2.dp).clip(RoundedCornerShape(4.dp))
+                        .background(if (o.allDay) c.copy(alpha = 0.85f) else c.copy(alpha = 0.16f))
+                        .padding(horizontal = 3.dp, vertical = 1.dp),
+                )
+            }
+            if (events.size > 3) {
+                Text("+${events.size - 2}", style = Libre.type.caption.copy(fontSize = 10.sp), color = Libre.colors.textSecondary, modifier = Modifier.padding(top = 2.dp))
+            }
+        }
     }
 }
 
@@ -339,5 +378,21 @@ private fun MiniMonth(month: YearMonth, today: LocalDate) {
                 topLeft = Offset(cx - layout.size.width / 2f, cy - layout.size.height / 2f),
             )
         }
+    }
+}
+
+/** Bouton rond « aujourd'hui » : affiche le numéro du jour (prend moins de place qu'une gélule). */
+@Composable
+fun TodayButton(day: Int, onClick: () -> Unit) {
+    val interaction = remember { MutableInteractionSource() }
+    Box(
+        Modifier.size(40.dp)
+            .pressScaleEffect(interaction)
+            .glass(CircleShape, AgendaColors.glassStyle())
+            .clickable(interaction, indication = null, role = Role.Button, onClickLabel = "Aller à aujourd'hui", onClick = onClick)
+            .semantics { contentDescription = "Aujourd'hui" },
+        contentAlignment = Alignment.Center,
+    ) {
+        Text(day.toString(), style = Libre.type.bodyStrong, color = AgendaColors.accent())
     }
 }

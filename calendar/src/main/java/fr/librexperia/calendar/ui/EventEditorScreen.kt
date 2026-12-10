@@ -1,6 +1,17 @@
 package fr.librexperia.calendar.ui
 
+import android.Manifest
+import android.content.Context
+import android.content.pm.PackageManager
+import android.net.Uri
+import android.provider.ContactsContract
 import androidx.activity.compose.BackHandler
+import androidx.activity.compose.rememberLauncherForActivityResult
+import androidx.activity.result.contract.ActivityResultContracts
+import androidx.compose.runtime.produceState
+import androidx.compose.ui.platform.LocalContext
+import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.withContext
 import androidx.compose.animation.AnimatedVisibility
 import androidx.compose.animation.expandVertically
 import androidx.compose.animation.fadeIn
@@ -24,6 +35,7 @@ import androidx.compose.foundation.layout.imePadding
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.statusBars
+import androidx.compose.foundation.layout.navigationBars
 import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.layout.windowInsetsPadding
 import androidx.compose.foundation.rememberScrollState
@@ -57,6 +69,8 @@ import fr.librexperia.calendar.data.AgendaCalendar
 import fr.librexperia.calendar.data.Alerts
 import fr.librexperia.calendar.data.DateMath
 import fr.librexperia.calendar.data.EventDraft
+import fr.librexperia.calendar.data.Freq
+import fr.librexperia.calendar.data.RRule
 import fr.librexperia.calendar.data.Repeat
 import fr.librexperia.calendar.data.Recurrence
 import fr.librexperia.design.CellGroup
@@ -65,12 +79,14 @@ import fr.librexperia.design.Libre
 import fr.librexperia.design.LibreIcons
 import fr.librexperia.design.LibreSwitch
 import fr.librexperia.design.SectionHeader
+import fr.librexperia.design.SegmentedControl
+import java.time.format.TextStyle as JTextStyle
 import java.time.Duration
 import java.time.LocalDate
 import java.time.LocalTime
 import java.time.YearMonth
 
-private enum class EditorPage { Repeat, RepeatEnd, Calendar, Invitees, Alert1, Alert2 }
+private enum class EditorPage { Repeat, Custom, RepeatEnd, Calendar, Invitees, Alert1, Alert2, Availability }
 private enum class Picker { StartDate, StartTime, EndDate, EndTime, Until }
 
 /** Création et modification d'un événement (feuille plein écran). */
@@ -131,7 +147,7 @@ fun EventEditorScreen(env: AgendaEnv, request: EditorRequest, onClose: () -> Uni
                     if (editing && request.details?.recurring == true && request.instanceBegin != null) scopeSheet = true else saveSeries()
                 }, enabled = draft.isValid, bold = true)
             }
-            Column(Modifier.weight(1f).verticalScroll(rememberScrollState()).padding(bottom = 40.dp)) {
+            Column(Modifier.weight(1f).verticalScroll(rememberScrollState()).padding(bottom = 40.dp).windowInsetsPadding(WindowInsets.navigationBars)) {
                 Spacer(Modifier.height(8.dp))
                 CellGroup {
                     InlineField(draft.title, { draft = draft.copy(title = it) }, "Titre", divider = true, big = true)
@@ -172,19 +188,25 @@ fun EventEditorScreen(env: AgendaEnv, request: EditorRequest, onClose: () -> Uni
                     }
                     CellRow(
                         "Répétition",
-                        value = if (draft.repeat == Repeat.Custom) Recurrence.describe(draft.customRule) else draft.repeat.label,
+                        value = draft.repeatLabel(),
                         showChevron = true,
-                        showDivider = draft.repeat != Repeat.Never && draft.repeat != Repeat.Custom,
+                        showDivider = draft.rule != null,
                         onClick = { page = EditorPage.Repeat },
                     )
-                    if (draft.repeat != Repeat.Never && draft.repeat != Repeat.Custom) {
+                    draft.rule?.let { rule ->
                         CellRow(
                             "Fin de la répétition",
-                            value = draft.repeatUntil?.let { DateMath.shortDate(it) } ?: "Jamais",
+                            value = endLabel(rule),
                             showChevron = true, showDivider = false,
                             onClick = { page = EditorPage.RepeatEnd },
                         )
                     }
+                }
+                val customRule = draft.rule?.takeIf { it.preset(draft.start.toLocalDate()) == Repeat.Custom }
+                if (draft.rawRule != null) {
+                    Footnote("Cette répétition a été créée dans une autre app ; elle est conservée telle quelle. Choisissez une autre répétition pour la remplacer.")
+                } else if (customRule != null) {
+                    Footnote(customRule.describe(draft.start.toLocalDate()) + ".")
                 }
                 if (editing && request.details?.recurring == true && request.instanceBegin != null) {
                     Text(
@@ -207,8 +229,14 @@ fun EventEditorScreen(env: AgendaEnv, request: EditorRequest, onClose: () -> Uni
                     CellRow(
                         "Invités",
                         value = when (draft.attendees.size) { 0 -> "Aucun"; 1 -> draft.attendees[0]; else -> "${draft.attendees.size} personnes" },
-                        showChevron = true, showDivider = false,
+                        showChevron = true,
                         onClick = { page = EditorPage.Invitees },
+                    )
+                    CellRow(
+                        "Afficher comme",
+                        value = if (draft.availability == 1) "Disponible" else "Occupé",
+                        showChevron = true, showDivider = false,
+                        onClick = { page = EditorPage.Availability },
                     )
                 }
                 Spacer(Modifier.height(20.dp))
@@ -229,18 +257,42 @@ fun EventEditorScreen(env: AgendaEnv, request: EditorRequest, onClose: () -> Uni
         AnimatedVisibility(page != null, enter = slideInHorizontally { it } + fadeIn(), exit = slideOutHorizontally { it } + fadeOut()) {
             val p = page ?: return@AnimatedVisibility
             when (p) {
-                EditorPage.Repeat -> OptionsPage(
-                    "Répétition",
-                    Repeat.choices.map { it.label } + if (draft.repeat == Repeat.Custom) listOf(Recurrence.describe(draft.customRule)) else emptyList(),
-                    selected = if (draft.repeat == Repeat.Custom) Repeat.choices.size else Repeat.choices.indexOf(draft.repeat),
+                EditorPage.Repeat -> {
+                    val startDay = draft.start.toLocalDate()
+                    val current = when {
+                        draft.rawRule != null -> Repeat.Custom
+                        else -> draft.rule?.preset(startDay) ?: Repeat.Never
+                    }
+                    val labels = Repeat.presets.map { it.label } + "Personnalisée…"
+                    OptionsPage(
+                        "Répétition",
+                        labels,
+                        selected = if (current == Repeat.Custom) labels.lastIndex else Repeat.presets.indexOf(current),
+                        onBack = { page = null },
+                    ) { i ->
+                        if (i < Repeat.presets.size) {
+                            val r = draft.rule
+                            draft = draft.copy(rule = Repeat.presets[i].toRule(r?.until, r?.count), rawRule = null)
+                            page = null
+                        } else {
+                            page = EditorPage.Custom
+                        }
+                    }
+                }
+                EditorPage.Custom -> CustomRepeatPage(
+                    draft.rule ?: RRule(Freq.Weekly),
+                    draft.start.toLocalDate(),
                     onBack = { page = null },
-                ) { i ->
-                    if (i < Repeat.choices.size) draft = draft.copy(repeat = Repeat.choices[i], customRule = null)
-                    page = null
+                ) { draft = draft.copy(rule = it, rawRule = null) }
+                EditorPage.RepeatEnd -> RepeatEndPage(draft.rule ?: RRule(Freq.Daily), draft.start.toLocalDate(), onBack = { page = null }) {
+                    draft = draft.copy(rule = it)
                 }
-                EditorPage.RepeatEnd -> RepeatEndPage(draft.repeatUntil, draft.start.toLocalDate(), onBack = { page = null }) {
-                    draft = draft.copy(repeatUntil = it)
-                }
+                EditorPage.Availability -> OptionsPage(
+                    "Afficher comme",
+                    listOf("Occupé", "Disponible"),
+                    selected = if (draft.availability == 1) 1 else 0,
+                    onBack = { page = null },
+                ) { i -> draft = draft.copy(availability = i); page = null }
                 EditorPage.Calendar -> CalendarPickPage(env, calendars, draft.calendarId, onBack = { page = null }) {
                     draft = draft.copy(calendarId = it)
                     page = null
@@ -338,7 +390,7 @@ private fun Chip(text: String, active: Boolean, invalid: Boolean, onClick: () ->
             invalid -> Libre.colors.red
             else -> Libre.colors.textPrimary
         },
-        modifier = Modifier.clip(RoundedCornerShape(8.dp)).background(Libre.colors.fill).clickable(onClick = onClick).padding(horizontal = 10.dp, vertical = 6.dp),
+        modifier = Modifier.clip(RoundedCornerShape(8.dp)).background(Libre.colors.fill).clickable(onClick = onClick).padding(horizontal = 12.dp, vertical = 9.dp),
     )
 }
 
@@ -361,8 +413,8 @@ fun MonthPicker(selected: LocalDate, onPick: (LocalDate) -> Unit) {
     Column(Modifier.fillMaxWidth()) {
         Row(Modifier.fillMaxWidth().padding(horizontal = 4.dp), verticalAlignment = Alignment.CenterVertically) {
             Text(DateMath.monthName(month) + " " + month.year, style = Libre.type.headline, color = Libre.colors.textPrimary, modifier = Modifier.weight(1f))
-            Icon(LibreIcons.ChevronLeft, "Mois précédent", tint = accent, modifier = Modifier.size(36.dp).clip(CircleShape).clickable { month = month.minusMonths(1) }.padding(8.dp))
-            Icon(LibreIcons.ChevronRight, "Mois suivant", tint = accent, modifier = Modifier.size(36.dp).clip(CircleShape).clickable { month = month.plusMonths(1) }.padding(8.dp))
+            Icon(LibreIcons.ChevronLeft, "Mois précédent", tint = accent, modifier = Modifier.size(44.dp).clip(CircleShape).clickable { month = month.minusMonths(1) }.padding(11.dp))
+            Icon(LibreIcons.ChevronRight, "Mois suivant", tint = accent, modifier = Modifier.size(44.dp).clip(CircleShape).clickable { month = month.plusMonths(1) }.padding(11.dp))
         }
         Row(Modifier.fillMaxWidth().padding(top = 6.dp)) {
             DateMath.dayLetters.forEach {
@@ -429,27 +481,137 @@ fun SubPage(title: String, onBack: () -> Unit, content: @Composable () -> Unit) 
             GlassTextPill("Retour", onBack, back = true)
             Text(title, style = Libre.type.headline, color = Libre.colors.textPrimary, textAlign = TextAlign.Center, modifier = Modifier.weight(1f).padding(end = 90.dp))
         }
-        Column(Modifier.weight(1f).verticalScroll(rememberScrollState()).padding(top = 12.dp, bottom = 40.dp)) {
+        Column(Modifier.weight(1f).verticalScroll(rememberScrollState()).padding(top = 12.dp, bottom = 40.dp).windowInsetsPadding(WindowInsets.navigationBars)) {
             content()
         }
     }
 }
 
 @Composable
-private fun RepeatEndPage(until: LocalDate?, start: LocalDate, onBack: () -> Unit, onChange: (LocalDate?) -> Unit) {
+private fun Footnote(text: String) {
+    Text(
+        text,
+        style = Libre.type.footnote, color = Libre.colors.textTertiary,
+        modifier = Modifier.padding(horizontal = 32.dp, vertical = 6.dp),
+    )
+}
+
+private fun endLabel(rule: RRule): String = when {
+    rule.count != null -> if (rule.count == 1) "Après 1 fois" else "Après ${rule.count} fois"
+    rule.until != null -> DateMath.shortDate(rule.until)
+    else -> "Jamais"
+}
+
+private fun CheckMark(on: Boolean): (@Composable () -> Unit)? =
+    if (on) ({ Icon(LibreIcons.Check, null, tint = AgendaColors.accent(), modifier = Modifier.size(20.dp)) }) else null
+
+/** Fin de la répétition : jamais, à une date, ou après un nombre d'occurrences. */
+@Composable
+private fun RepeatEndPage(rule: RRule, start: LocalDate, onBack: () -> Unit, onChange: (RRule) -> Unit) {
     SubPage("Fin de la répétition", onBack) {
         CellGroup {
-            CellRow("Jamais", trailing = if (until == null) ({ Icon(LibreIcons.Check, null, tint = AgendaColors.accent(), modifier = Modifier.size(20.dp)) }) else null, onClick = { onChange(null) })
-            CellRow("À une date", showDivider = false, trailing = if (until != null) ({ Icon(LibreIcons.Check, null, tint = AgendaColors.accent(), modifier = Modifier.size(20.dp)) }) else null, onClick = { if (until == null) onChange(start.plusMonths(1)) })
+            CellRow("Jamais", trailing = CheckMark(rule.until == null && rule.count == null), onClick = { onChange(rule.copy(until = null, count = null)) })
+            CellRow("À une date", trailing = CheckMark(rule.until != null && rule.count == null), onClick = {
+                if (rule.until == null || rule.count != null) onChange(rule.copy(until = start.plusMonths(1), count = null))
+            })
+            CellRow("Après un nombre de fois", showDivider = false, trailing = CheckMark(rule.count != null), onClick = {
+                if (rule.count == null) onChange(rule.copy(count = 10, until = null))
+            })
         }
-        if (until != null) {
+        val until = rule.until
+        if (rule.count != null) {
+            Spacer(Modifier.height(16.dp))
+            CellGroup {
+                Row(Modifier.fillMaxWidth().padding(12.dp), verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.Center) {
+                    Wheel(
+                        count = 99, selected = (rule.count - 1).coerceIn(0, 98),
+                        onSelected = { onChange(rule.copy(count = it + 1)) },
+                        label = { (it + 1).toString() }, cyclic = false,
+                        modifier = Modifier.width(90.dp),
+                    )
+                    Text("fois", style = Libre.type.headline, color = Libre.colors.textPrimary, modifier = Modifier.padding(start = 8.dp))
+                }
+            }
+        } else if (until != null) {
             Spacer(Modifier.height(16.dp))
             CellGroup {
                 Column(Modifier.padding(12.dp)) {
-                    MonthPicker(until) { d -> onChange(if (d.isBefore(start)) start else d) }
+                    MonthPicker(until) { d -> onChange(rule.copy(until = if (d.isBefore(start)) start else d)) }
                 }
             }
         }
+        Footnote(rule.describe(start) + ".")
+    }
+}
+
+/** Répétition personnalisée : fréquence, intervalle, jours de la semaine, jour du mois. */
+@Composable
+private fun CustomRepeatPage(rule: RRule, start: LocalDate, onBack: () -> Unit, onChange: (RRule) -> Unit) {
+    var showInterval by remember { mutableStateOf(false) }
+    SubPage("Personnalisée", onBack) {
+        val freqs = listOf(Freq.Daily to "Jour", Freq.Weekly to "Semaine", Freq.Monthly to "Mois", Freq.Yearly to "Année")
+        SegmentedControl(
+            freqs.map { it.second },
+            selected = freqs.indexOfFirst { it.first == rule.freq },
+            onSelect = { i -> onChange(rule.copy(freq = freqs[i].first, byDay = emptySet(), monthlyByWeekday = false)) },
+            modifier = Modifier.padding(horizontal = 16.dp).fillMaxWidth(),
+        )
+        Spacer(Modifier.height(20.dp))
+        val unit = when (rule.freq) {
+            Freq.Daily -> if (rule.interval > 1) "jours" else "jour"
+            Freq.Weekly -> if (rule.interval > 1) "semaines" else "semaine"
+            Freq.Monthly -> "mois"
+            Freq.Yearly -> if (rule.interval > 1) "ans" else "an"
+        }
+        CellGroup {
+            CellRow(
+                "Tou(te)s les",
+                value = "${rule.interval} $unit",
+                showDivider = showInterval,
+                onClick = { showInterval = !showInterval },
+            )
+            PickerArea(showInterval) {
+                Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.Center, verticalAlignment = Alignment.CenterVertically) {
+                    Wheel(
+                        count = 99, selected = (rule.interval - 1).coerceIn(0, 98),
+                        onSelected = { onChange(rule.copy(interval = it + 1)) },
+                        label = { (it + 1).toString() }, cyclic = false,
+                        modifier = Modifier.width(90.dp),
+                    )
+                    Text(unit, style = Libre.type.headline, color = Libre.colors.textPrimary, modifier = Modifier.padding(start = 8.dp))
+                }
+            }
+        }
+        when (rule.freq) {
+            Freq.Weekly -> {
+                SectionHeader("Le")
+                val days = rule.byDay.ifEmpty { setOf(start.dayOfWeek) }
+                CellGroup {
+                    DateMath.weekOrder().forEachIndexed { i, d ->
+                        val on = d in days
+                        CellRow(
+                            d.getDisplayName(JTextStyle.FULL, DateMath.FR).replaceFirstChar { it.uppercase() },
+                            showDivider = i < 6,
+                            trailing = CheckMark(on),
+                            onClick = {
+                                val next = if (on) days - d else days + d
+                                // Au moins un jour reste coché.
+                                if (next.isNotEmpty()) onChange(rule.copy(byDay = if (next == setOf(start.dayOfWeek)) emptySet() else next))
+                            },
+                        )
+                    }
+                }
+            }
+            Freq.Monthly -> {
+                SectionHeader("Chaque mois")
+                CellGroup {
+                    CellRow("Le ${start.dayOfMonth}", trailing = CheckMark(!rule.monthlyByWeekday), onClick = { onChange(rule.copy(monthlyByWeekday = false)) })
+                    CellRow("Le " + Recurrence.nthLabel(start), showDivider = false, trailing = CheckMark(rule.monthlyByWeekday), onClick = { onChange(rule.copy(monthlyByWeekday = true)) })
+                }
+            }
+            else -> Unit
+        }
+        Footnote(rule.describe(start, withEnd = false) + ".")
     }
 }
 
@@ -481,19 +643,44 @@ private fun CalendarPickPage(env: AgendaEnv, calendars: List<AgendaCalendar>, se
     }
 }
 
+/** Adresses e-mail des contacts correspondant à [query] (nom ou adresse). */
+private fun searchContacts(context: Context, query: String): List<Pair<String, String>> {
+    val uri = Uri.withAppendedPath(ContactsContract.CommonDataKinds.Email.CONTENT_FILTER_URI, Uri.encode(query))
+    val out = mutableListOf<Pair<String, String>>()
+    runCatching {
+        context.contentResolver.query(
+            uri,
+            arrayOf(ContactsContract.Contacts.DISPLAY_NAME_PRIMARY, ContactsContract.CommonDataKinds.Email.ADDRESS),
+            null, null, null,
+        )?.use { c ->
+            while (c.moveToNext() && out.size < 8) {
+                val email = c.getString(1) ?: continue
+                out += (c.getString(0) ?: email) to email
+            }
+        }
+    }
+    return out.distinctBy { it.second.lowercase() }
+}
+
 @Composable
 private fun InviteesPage(attendees: List<String>, onBack: () -> Unit, onChange: (List<String>) -> Unit) {
+    val context = LocalContext.current
     var input by remember { mutableStateOf("") }
-    fun add() {
-        val parts = input.split(',', ';', ' ').map { it.trim() }.filter { it.contains('@') }
+    var granted by remember { mutableStateOf(context.checkSelfPermission(Manifest.permission.READ_CONTACTS) == PackageManager.PERMISSION_GRANTED) }
+    val askContacts = rememberLauncherForActivityResult(ActivityResultContracts.RequestPermission()) { granted = it }
+    val suggestions by produceState(emptyList<Pair<String, String>>(), input, granted) {
+        value = if (granted && input.trim().length >= 2) withContext(Dispatchers.IO) { searchContacts(context, input.trim()) } else emptyList()
+    }
+    fun add(extra: String? = null) {
+        val parts = (extra ?: input).split(',', ';', ' ').map { it.trim() }.filter { it.contains('@') }
         if (parts.isNotEmpty()) onChange((attendees + parts).distinctBy { it.lowercase() })
         input = ""
     }
     SubPage("Invités", onBack) {
         CellGroup {
-            Row(Modifier.fillMaxWidth().padding(horizontal = 16.dp, vertical = 12.dp), verticalAlignment = Alignment.CenterVertically) {
+            Row(Modifier.fillMaxWidth().padding(horizontal = 16.dp, vertical = 6.dp), verticalAlignment = Alignment.CenterVertically) {
                 Box(Modifier.weight(1f)) {
-                    if (input.isEmpty()) Text("Adresse e-mail", style = Libre.type.body, color = Libre.colors.textTertiary)
+                    if (input.isEmpty()) Text(if (granted) "Nom ou adresse e-mail" else "Adresse e-mail", style = Libre.type.body, color = Libre.colors.textTertiary)
                     BasicTextField(
                         value = input,
                         onValueChange = { input = it },
@@ -507,6 +694,21 @@ private fun InviteesPage(attendees: List<String>, onBack: () -> Unit, onChange: 
                 }
                 TextAction("Ajouter", { add() }, enabled = input.contains('@'), bold = true)
             }
+            suggestions.filter { s -> attendees.none { it.equals(s.second, true) } }.forEach { (name, email) ->
+                Box(Modifier.padding(start = 16.dp).fillMaxWidth().height(0.5.dp).background(Libre.colors.separator))
+                CellRow(name, subtitle = email.takeIf { it != name }, showDivider = false, onClick = { add(email) })
+            }
+        }
+        if (!granted) {
+            Spacer(Modifier.height(12.dp))
+            CellGroup {
+                CellRow(
+                    "Suggérer depuis les contacts",
+                    titleColor = AgendaColors.accent(),
+                    showDivider = false,
+                    onClick = { askContacts.launch(Manifest.permission.READ_CONTACTS) },
+                )
+            }
         }
         if (attendees.isNotEmpty()) {
             SectionHeader("${attendees.size} invité" + if (attendees.size > 1) "s" else "")
@@ -518,7 +720,7 @@ private fun InviteesPage(attendees: List<String>, onBack: () -> Unit, onChange: 
                         trailing = {
                             Icon(
                                 LibreIcons.Close, "Retirer", tint = Libre.colors.textSecondary,
-                                modifier = Modifier.size(30.dp).clip(CircleShape).clickable { onChange(attendees - a) }.padding(6.dp),
+                                modifier = Modifier.size(40.dp).clip(CircleShape).clickable { onChange(attendees - a) }.padding(10.dp),
                             )
                         },
                     )
