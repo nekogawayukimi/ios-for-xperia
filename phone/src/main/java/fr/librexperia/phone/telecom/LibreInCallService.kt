@@ -1,6 +1,5 @@
 package fr.librexperia.phone.telecom
 
-import android.app.KeyguardManager
 import android.content.Intent
 import android.telecom.Call
 import android.telecom.CallAudioState
@@ -27,16 +26,15 @@ class LibreInCallService : InCallService() {
         CallManager.add(call)
         val state = call.details.state
         if (state == Call.STATE_RINGING) CallManager.calls.value.firstOrNull { it.call === call }?.let { CallAnnouncer.onIncoming(this, it.id) }
-        val locked = getSystemService(KeyguardManager::class.java)?.isKeyguardLocked == true
-        // Appel sortant, ou appel entrant téléphone déverrouillé : écran plein tout de suite.
-        // Téléphone verrouillé : la notification plein écran ouvre l'écran (glisser pour répondre).
-        if (state != Call.STATE_RINGING || !locked) {
-            runCatching {
-                startActivity(
-                    Intent(this, InCallActivity::class.java)
-                        .addFlags(Intent.FLAG_ACTIVITY_NEW_TASK or Intent.FLAG_ACTIVITY_NO_USER_ACTION),
-                )
-            }
+        // Écran d'appel ouvert tout de suite, même verrouillé ou écran éteint : l'activité s'affiche
+        // au-dessus du verrouillage et allume l'écran (glisser pour répondre). Un service lié par
+        // Telecom peut lancer une activité depuis l'arrière-plan ; la notification plein écran
+        // reste en secours.
+        runCatching {
+            startActivity(
+                Intent(this, InCallActivity::class.java)
+                    .addFlags(Intent.FLAG_ACTIVITY_NEW_TASK or Intent.FLAG_ACTIVITY_NO_USER_ACTION),
+            )
         }
     }
 

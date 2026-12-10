@@ -42,6 +42,8 @@ data class MediaInfo(
  * quand l'utilisateur a donné l'accès aux notifications.
  */
 object NotificationRepository {
+    private val CALL_PACKAGES = setOf("com.android.server.telecom", "com.android.phone", "fr.librexperia.phone", "com.sonymobile.android.dialer", "com.google.android.dialer")
+
     private val _notifications = MutableStateFlow<List<LibreNotification>>(emptyList())
     val notifications: StateFlow<List<LibreNotification>> = _notifications
 
@@ -93,7 +95,14 @@ object NotificationRepository {
         val msm = context.getSystemService(MediaSessionManager::class.java) ?: return
         val component = ComponentName(context, LibreNotificationListener::class.java)
         val controllers = runCatching { msm.getActiveSessions(component) }.getOrDefault(emptyList())
-        val c = controllers.firstOrNull { it.playbackState?.state == PlaybackState.STATE_PLAYING } ?: controllers.firstOrNull()
+        // Seuls les vrais lecteurs (titre connu, lecture ou pause) : pas de carte vide pour une
+        // session sans contenu, ni pour la sonnerie ou un appel.
+        val media = controllers.filter {
+            it.packageName !in CALL_PACKAGES &&
+                it.playbackState?.state in setOf(PlaybackState.STATE_PLAYING, PlaybackState.STATE_PAUSED, PlaybackState.STATE_BUFFERING) &&
+                !it.metadata?.getString(android.media.MediaMetadata.METADATA_KEY_TITLE).isNullOrBlank()
+        }
+        val c = media.firstOrNull { it.playbackState?.state == PlaybackState.STATE_PLAYING } ?: media.firstOrNull()
         _media.value = c?.let {
             val md = it.metadata
             MediaInfo(
