@@ -20,6 +20,7 @@ import fr.librexperia.files.data.FileItem
 import fr.librexperia.files.data.FileRepository
 import fr.librexperia.files.data.FilesPrefs
 import fr.librexperia.files.data.Importer
+import fr.librexperia.files.data.OpenedStore
 import fr.librexperia.files.data.TagStore
 import fr.librexperia.files.data.TrashStore
 import fr.librexperia.files.data.ViewMode
@@ -37,6 +38,14 @@ sealed interface Route {
     data class TagList(val tagId: String) : Route
     data object Trash : Route
 }
+
+/** Aperçu ouvert : la liste dans laquelle on peut balayer et la position de départ. */
+data class PreviewRequest(val items: List<FileItem>, val index: Int) {
+    val current: FileItem? get() = items.getOrNull(index)
+}
+
+/** Mode « choisir un fichier » pour une autre app (ACTION_GET_CONTENT). */
+data class PickMode(val mimeTypes: List<String>, val multiple: Boolean)
 
 /** Presse-papiers interne : copier/couper puis coller dans un autre dossier. */
 data class Clip(val paths: List<String>, val cut: Boolean)
@@ -60,8 +69,30 @@ class FilesViewModel(app: Application) : AndroidViewModel(app) {
     var clip by mutableStateOf<Clip?>(null)
     var busy by mutableStateOf<String?>(null)
         private set
-    var preview by mutableStateOf<FileItem?>(null)
+    var preview by mutableStateOf<PreviewRequest?>(null)
+    val opened = OpenedStore(File(app.filesDir, "opened.json"))
     var hideTabBar by mutableStateOf(false)
+
+    /** Non nul quand l'app a été ouverte par une autre pour choisir un fichier. */
+    var pick by mutableStateOf<PickMode?>(null)
+    var onPicked: ((List<FileItem>) -> Unit)? = null
+    var onPickCancelled: (() -> Unit)? = null
+
+    fun accepts(item: FileItem): Boolean {
+        val p = pick ?: return true
+        if (item.isDir) return false
+        val mime = repo.mime(item.file)
+        return p.mimeTypes.isEmpty() || p.mimeTypes.any { pattern ->
+            pattern == "*/*" || pattern == mime || (pattern.endsWith("/*") && mime.startsWith(pattern.removeSuffix("*")))
+        }
+    }
+
+    fun choose(items: List<FileItem>) {
+        val ok = items.filter { accepts(it) }
+        if (ok.isEmpty()) { toast("Ce type de fichier n'est pas accepté ici."); return }
+        ok.forEach { recordOpened(it.path) }
+        onPicked?.invoke(ok)
+    }
 
     init {
         viewModelScope.launch(Dispatchers.IO) {
@@ -90,8 +121,31 @@ class FilesViewModel(app: Application) : AndroidViewModel(app) {
         return false
     }
 
-    fun open(item: FileItem) {
-        if (item.isDir) push(Route.Folder(item.path)) else preview = item
+    fun open(item: FileItem) = open(item, listOf(item))
+
+    /** Ouvre [item] ; dans l'aperçu, on balaie entre les fichiers de [siblings]. */
+    fun open(item: FileItem, siblings: List<FileItem>) {
+        if (item.isDir) { push(Route.Folder(item.path)); return }
+        if (pick != null) { choose(listOf(item)); return }
+        showPreview(item, siblings)
+    }
+
+    private fun showPreview(item: FileItem, siblings: List<FileItem>) {
+        val files = siblings.filter { !it.isDir }.ifEmpty { listOf(item) }
+        val index = files.indexOfFirst { it.path == item.path }
+        preview = if (index >= 0) PreviewRequest(files, index) else PreviewRequest(listOf(item), 0)
+        recordOpened(item.path)
+    }
+
+    fun recordOpened(path: String) {
+        viewModelScope.launch(Dispatchers.IO) { runCatching { opened.record(path) } }
+    }
+
+    /** Retire des fichiers de l'aperçu ouvert (après suppression) ; le ferme s'il n'en reste aucun. */
+    private fun dropFromPreview(paths: Set<String>) {
+        val p = preview ?: return
+        val left = p.items.filter { it.path !in paths }
+        preview = if (left.isEmpty()) null else PreviewRequest(left, p.index.coerceAtMost(left.lastIndex))
     }
 
     /** Ouvre le dossier qui contient [item] dans l'onglet Parcourir. */
@@ -139,12 +193,13 @@ class FilesViewModel(app: Application) : AndroidViewModel(app) {
             }
             repo.notifyChanged(*items.map { it.file }.toTypedArray())
         }
-        if (preview != null && items.any { it.path == preview?.path }) preview = null
+        dropFromPreview(items.mapTo(HashSet()) { it.path })
     }
 
     fun rename(item: FileItem, newName: String) = run("Renommage…") {
         val target = FileOps.rename(item.file, newName.trim())
         tags.onMoved(item.path, target.absolutePath)
+        opened.onMoved(item.path, target.absolutePath)
         repo.notifyChanged(item.file, target)
     }
 
@@ -165,7 +220,7 @@ class FilesViewModel(app: Application) : AndroidViewModel(app) {
         val out = ZipTools.extract(item.file)
         withContext(Dispatchers.Main) {
             toast("Décompressé dans « ${out.name} ».")
-            if (preview?.path == item.path) {
+            if (preview?.current?.path == item.path) {
                 preview = null
                 if (tab == Tab.Browse) push(Route.Folder(out.absolutePath))
             }
@@ -188,6 +243,7 @@ class FilesViewModel(app: Application) : AndroidViewModel(app) {
                 if (c.cut) {
                     val target = FileOps.moveInto(src, destDir)
                     tags.onMoved(src.absolutePath, target.absolutePath)
+                    opened.onMoved(src.absolutePath, target.absolutePath)
                     repo.notifyChanged(src, target)
                 } else {
                     repo.notifyChanged(FileOps.copyInto(src, destDir))
@@ -196,6 +252,31 @@ class FilesViewModel(app: Application) : AndroidViewModel(app) {
             withContext(Dispatchers.Main) { clip = null }
         }
     }
+
+    /** Copie ou déplace [items] dans [dest] (feuille « Copier vers… » / « Déplacer vers… »). */
+    fun transfer(items: List<FileItem>, dest: File, move: Boolean) {
+        val n = items.size
+        val where = dest.name.ifEmpty { "la destination" }
+        run(if (move) "Déplacement…" else "Copie…", (if (n == 1) "« ${items[0].name} » " else "$n éléments ") + (if (move) "déplacé" else "copié") + (if (n > 1) "s" else "") + " dans « $where ».") {
+            for (it in items) {
+                val src = it.file
+                if (move) {
+                    val target = FileOps.moveInto(src, dest)
+                    tags.onMoved(src.absolutePath, target.absolutePath)
+                    opened.onMoved(src.absolutePath, target.absolutePath)
+                    repo.notifyChanged(src, target)
+                } else {
+                    repo.notifyChanged(FileOps.copyInto(src, dest))
+                }
+            }
+        }
+    }
+
+    fun clearOpenedHistory() {
+        viewModelScope.launch(Dispatchers.IO) { opened.clear(); withContext(Dispatchers.Main) { bump() } }
+    }
+
+    fun setTagColor(id: String, color: Long) { tags.setColor(id, color); bump() }
 
     fun setFavorite(path: String, on: Boolean) {
         tags.setFavorite(path, on)
@@ -230,7 +311,7 @@ class FilesViewModel(app: Application) : AndroidViewModel(app) {
             repo.notifyChanged(*files.toTypedArray())
             withContext(Dispatchers.Main) {
                 toast(if (files.size == 1) "« ${files[0].name} » enregistré dans Reçus." else "${files.size} fichiers enregistrés dans Reçus.")
-                if (files.size == 1) preview = FileItem.of(files[0]) else {
+                if (files.size == 1) showPreview(FileItem.of(files[0]), listOf(FileItem.of(files[0]))) else {
                     tab = Tab.Browse
                     push(Route.Folder(dest.absolutePath))
                 }

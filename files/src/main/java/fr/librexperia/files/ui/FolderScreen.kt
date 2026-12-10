@@ -73,31 +73,33 @@ fun LazyListScope.fileItems(
     vm: FilesViewModel,
     items: List<FileItem>,
     mode: ViewMode,
-    selecting: Boolean,
-    selected: List<String>,
-    onClick: (FileItem) -> Unit,
-    onLongClick: (FileItem) -> Unit,
+    sel: Selection,
+    dialogs: ItemDialogs,
+    columns: Int = 3,
     subtitle: (FileItem) -> String = { subtitleFor(it) },
 ) {
     val cut = vm.clip?.takeIf { it.cut }?.paths?.toSet().orEmpty()
+    val dim = { item: FileItem -> item.path in cut || (vm.pick != null && !item.isDir && !vm.accepts(item)) }
     if (mode == ViewMode.Grid) {
-        items(items.chunked(3), key = { row -> "g:" + row.first().path }) { row ->
-            Row(Modifier.fillMaxWidth().padding(horizontal = 12.dp, vertical = 4.dp), horizontalArrangement = Arrangement.SpaceEvenly) {
+        items(items.chunked(columns), key = { row -> "g:" + row.first().path }) { row ->
+            Row(Modifier.fillMaxWidth().padding(horizontal = 8.dp, vertical = 4.dp)) {
                 row.forEach { item ->
-                    FileGridCell(
-                        item, vm.tags.tagsOf(item.path), selecting, item.path in selected, item.path in cut,
-                        onClick = { onClick(item) }, onLongClick = { onLongClick(item) },
-                    )
+                    Box(Modifier.weight(1f), contentAlignment = Alignment.TopCenter) {
+                        FileGridCell(
+                            item, vm.tags.tagsOf(item.path), sel.active, item.path in sel.paths, dim(item),
+                            onClick = { clickItem(vm, sel, item, items) }, onLongClick = { longClickItem(vm, sel, dialogs, item) },
+                        )
+                    }
                 }
-                repeat(3 - row.size) { Spacer(Modifier.width(110.dp)) }
+                repeat(columns - row.size) { Spacer(Modifier.weight(1f)) }
             }
         }
     } else {
         itemsIndexed(items, key = { _, it -> "l:" + it.path }) { i, item ->
             Box(Modifier.padding(horizontal = 16.dp).clip(rowShape(i, items.size)).background(Libre.colors.cell)) {
                 FileListRow(
-                    item, vm.tags.tagsOf(item.path), selecting, item.path in selected, item.path in cut,
-                    onClick = { onClick(item) }, onLongClick = { onLongClick(item) },
+                    item, vm.tags.tagsOf(item.path), sel.active, item.path in sel.paths, dim(item),
+                    onClick = { clickItem(vm, sel, item, items) }, onLongClick = { longClickItem(vm, sel, dialogs, item) },
                     subtitle = subtitle(item), divider = i < items.lastIndex,
                 )
             }
@@ -122,37 +124,27 @@ fun FolderScreen(vm: FilesViewModel, path: String, prefs: FilesPrefsSnapshot, ba
         delay(250)
         results = withContext(Dispatchers.IO) { vm.repo.searchIn(dir, query, prefs.showHidden) }
     }
-    var selecting by remember(path) { mutableStateOf(false) }
-    val selected = remember(path) { mutableStateListOf<String>() }
-    LaunchedEffect(selecting) { vm.hideTabBar = selecting }
-    DisposableEffect(path) { onDispose { vm.hideTabBar = false } }
-    BackHandler(selecting) { selecting = false; selected.clear() }
-    LaunchedEffect(vm.version) { if (selecting) selected.retainAll { File(it).exists() } }
+    val sel = rememberSelection(path)
+    SelectionEffects(vm, sel)
+    LaunchedEffect(vm.version) { if (sel.active) sel.paths.retainAll { File(it).exists() } }
 
     val shown = remember(items, results, prefs.sort) { Sorting.sort(results ?: items.orEmpty(), prefs.sort) }
     val dialogs = rememberItemDialogs()
     var menuOpen by remember { mutableStateOf(false) }
     var newFolder by remember { mutableStateOf(false) }
-    val endSelection = { selecting = false; selected.clear() }
+    val columns = gridColumns()
 
     Box(Modifier.fillMaxSize()) {
         LazyColumn(Modifier.fillMaxSize()) {
             item(key = "header") {
                 ScreenHeader(
-                    title = if (selecting) Formats.selectedCount(selected.size) else title,
+                    title = if (sel.active) Formats.selectedCount(sel.paths.size) else title,
                     backLabel = backLabel,
                     onBack = onBack,
-                    leading = if (selecting) {
-                        {
-                            val all = shown.isNotEmpty() && selected.size == shown.size
-                            GlassTextButton(if (all) "Tout désélectionner" else "Tout sélectionner", {
-                                if (all) selected.clear() else { selected.clear(); selected.addAll(shown.map { it.path }) }
-                            }, bold = false)
-                        }
-                    } else null,
+                    leading = if (sel.active) { { SelectAllButton(sel, shown) } } else null,
                     actions = {
-                        if (!selecting) GlassIconButton(FilesIcons.More, "Options", { menuOpen = true })
-                        GlassTextButton(if (selecting) "OK" else "Sélectionner", { if (selecting) endSelection() else selecting = true })
+                        if (!sel.active) GlassIconButton(FilesIcons.More, "Options", { menuOpen = true })
+                        SelectToggleButton(sel)
                     },
                 ) {
                     SearchField(query, { query = it }, "Rechercher dans « $title »", Modifier.fillMaxWidth(), glassStyle = barGlass())
@@ -167,13 +159,7 @@ fun FolderScreen(vm: FilesViewModel, path: String, prefs: FilesPrefsSnapshot, ba
                 shown.isEmpty() && results != null -> item { EmptyState(fr.librexperia.design.LibreIcons.Search, "Aucun résultat", "Rien ne correspond à « $query » dans ce dossier.") }
                 shown.isEmpty() -> item { EmptyState(FilesIcons.Browse, "Dossier vide", "Collez ou déplacez des fichiers ici, ou créez un dossier avec le bouton ⋯.") }
                 else -> fileItems(
-                    vm, shown, if (results != null) ViewMode.List else prefs.viewMode, selecting, selected,
-                    onClick = { item ->
-                        if (selecting) { if (item.path in selected) selected.remove(item.path) else selected.add(item.path) } else vm.open(item)
-                    },
-                    onLongClick = { item ->
-                        if (selecting) { if (item.path !in selected) selected.add(item.path) } else dialogs.menuFor = listOf(item)
-                    },
+                    vm, shown, if (results != null) ViewMode.List else prefs.viewMode, sel, dialogs, columns,
                     subtitle = { if (results != null) "${it.parentPath.removePrefix(path).trimStart('/').ifEmpty { title }} · ${subtitleFor(it)}" else subtitleFor(it) },
                 )
             }
@@ -188,27 +174,13 @@ fun FolderScreen(vm: FilesViewModel, path: String, prefs: FilesPrefsSnapshot, ba
                     )
                 }
             }
-            item(key = "space") { Spacer(Modifier.height(BottomBarSpace)) }
+            item(key = "space") { BottomSpacer() }
         }
 
-        if (selecting) {
-            val chosen = shown.filter { it.path in selected }
-            SelectionBar(
-                enabled = chosen.isNotEmpty(),
-                modifier = Modifier.align(Alignment.BottomCenter),
-                actions = listOf(
-                    SelectionAction(FilesIcons.Share, "Partager") { shareFiles(context, vm, chosen) },
-                    SelectionAction(FilesIcons.Copy, "Copier") { vm.copy(chosen); endSelection() },
-                    SelectionAction(FilesIcons.Cut, "Déplacer") { vm.cut(chosen); endSelection() },
-                    SelectionAction(FilesIcons.Tag, "Tags") { dialogs.tagging = chosen },
-                    SelectionAction(FilesIcons.Zip, "Compresser") { vm.compress(chosen); endSelection() },
-                    SelectionAction(FilesIcons.Trash, "Supprimer", destructive = true) { vm.moveToTrash(chosen); endSelection() },
-                ),
-            )
-        }
+        SelectionActionsBar(vm, sel, shown, dialogs)
     }
 
-    ItemDialogsHost(vm, dialogs)
+    ItemDialogsHost(vm, dialogs, afterChange = { sel.end() })
     if (menuOpen) {
         val fav = vm.tags.isFavorite(path)
         ActionSheet(
@@ -217,7 +189,7 @@ fun FolderScreen(vm: FilesViewModel, path: String, prefs: FilesPrefsSnapshot, ba
                 buildList {
                     add(SheetAction("Nouveau dossier", FilesIcons.FolderPlus) { newFolder = true })
                     if (vm.clip != null) add(SheetAction("Coller ici", FilesIcons.Paste) { vm.paste(dir) })
-                    add(SheetAction("Sélectionner", FilesIcons.Select) { selecting = true })
+                    add(SheetAction("Sélectionner", FilesIcons.Select) { sel.start() })
                 },
                 listOf(
                     SheetAction("Icônes", FilesIcons.Grid, checked = prefs.viewMode == ViewMode.Grid) { vm.setViewMode(ViewMode.Grid) },

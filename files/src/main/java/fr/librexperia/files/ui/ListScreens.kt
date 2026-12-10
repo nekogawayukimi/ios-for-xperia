@@ -43,7 +43,7 @@ enum class FeedKind { Recents, Shared }
 @Composable
 fun FeedScreen(vm: FilesViewModel, kind: FeedKind) {
     val all by produceState<List<FileItem>?>(null, vm.version, kind) {
-        value = withContext(Dispatchers.IO) { if (kind == FeedKind.Recents) vm.repo.recents() else vm.repo.shared() }
+        value = withContext(Dispatchers.IO) { if (kind == FeedKind.Recents) vm.repo.recents(vm.opened.all()) else vm.repo.shared() }
     }
     var query by rememberSaveable(kind) { mutableStateOf("") }
     val dialogs = rememberItemDialogs()
@@ -53,13 +53,26 @@ fun FeedScreen(vm: FilesViewModel, kind: FeedKind) {
         all.orEmpty().filter { q.isEmpty() || it.name.lowercase().contains(q) }
     }
     val groups = remember(filtered) { filtered.groupBy { Formats.period(it.modified) }.toSortedMap() }
+    val sel = rememberSelection(kind)
+    SelectionEffects(vm, sel)
+    var menu by remember { mutableStateOf(false) }
 
+    Box(Modifier.fillMaxSize()) {
     LazyColumn(Modifier.fillMaxSize()) {
         item {
             ScreenHeader(
-                title = if (kind == FeedKind.Recents) "Récents" else "Partagés",
+                title = when {
+                    sel.active -> Formats.selectedCount(sel.paths.size)
+                    kind == FeedKind.Recents -> "Récents"
+                    else -> "Partagés"
+                },
+                leading = if (sel.active) { { SelectAllButton(sel, filtered) } } else null,
                 actions = {
-                    if (kind == FeedKind.Shared) GlassIconButton(FilesIcons.Download, "Importer depuis un service", { runCatching { picker.launch(arrayOf("*/*")) } })
+                    if (!sel.active) {
+                        if (kind == FeedKind.Shared) GlassIconButton(FilesIcons.Download, "Importer depuis un service", { runCatching { picker.launch(arrayOf("*/*")) } })
+                        if (kind == FeedKind.Recents) GlassIconButton(FilesIcons.More, "Options", { menu = true })
+                    }
+                    if (filtered.isNotEmpty() || sel.active) SelectToggleButton(sel)
                 },
             ) {
                 SearchField(query, { query = it }, "Rechercher", Modifier.fillMaxWidth(), glassStyle = barGlass())
@@ -80,9 +93,9 @@ fun FeedScreen(vm: FilesViewModel, kind: FeedKind) {
                 itemsIndexed(list, key = { _, it -> "${period.name}:${it.path}" }) { i, item ->
                     Box(Modifier.padding(horizontal = 16.dp).clip(rowShape(i, list.size)).background(Libre.colors.cell)) {
                         FileListRow(
-                            item, vm.tags.tagsOf(item.path), false, false, false,
-                            onClick = { vm.open(item) },
-                            onLongClick = { dialogs.menuFor = listOf(item) },
+                            item, vm.tags.tagsOf(item.path), sel.active, item.path in sel.paths, vm.pick != null && !vm.accepts(item),
+                            onClick = { clickItem(vm, sel, item, filtered) },
+                            onLongClick = { longClickItem(vm, sel, dialogs, item) },
                             subtitle = "${Formats.relative(item.modified)} · ${folderLabel(item)} · ${Formats.size(item.size)}",
                             divider = i < list.lastIndex,
                         )
@@ -90,9 +103,17 @@ fun FeedScreen(vm: FilesViewModel, kind: FeedKind) {
                 }
             }
         }
-        item { Spacer(Modifier.height(BottomBarSpace)) }
+        item { BottomSpacer() }
     }
-    ItemDialogsHost(vm, dialogs, showReveal = true)
+    SelectionActionsBar(vm, sel, filtered, dialogs)
+    }
+    ItemDialogsHost(vm, dialogs, showReveal = true, afterChange = { sel.end() })
+    if (menu) {
+        ActionSheet(
+            onDismiss = { menu = false },
+            groups = listOf(listOf(SheetAction("Effacer l'historique des fichiers ouverts", FilesIcons.Restore) { vm.clearOpenedHistory() })),
+        )
+    }
 }
 
 /** Nom lisible du dossier parent (« Téléchargements » pour Download, etc.). */
@@ -118,11 +139,18 @@ fun TagScreen(vm: FilesViewModel, tagId: String, prefs: FilesPrefsSnapshot, back
     }
     val dialogs = rememberItemDialogs()
     val shown = remember(items, prefs.sort) { Sorting.sort(items.orEmpty(), prefs.sort) }
+    val sel = rememberSelection(tagId)
+    SelectionEffects(vm, sel)
+    val columns = gridColumns()
+    Box(Modifier.fillMaxSize()) {
     LazyColumn(Modifier.fillMaxSize()) {
         item {
             ScreenHeader(
-                title = tag?.name ?: "Tag", backLabel = backLabel, onBack = onBack,
-                titleAccessory = { if (tag != null) TagDot(tag.color, 18.dp) },
+                title = if (sel.active) Formats.selectedCount(sel.paths.size) else tag?.name ?: "Tag",
+                backLabel = backLabel, onBack = onBack,
+                leading = if (sel.active) { { SelectAllButton(sel, shown) } } else null,
+                actions = { if (shown.isNotEmpty() || sel.active) SelectToggleButton(sel) },
+                titleAccessory = { if (tag != null && !sel.active) TagDot(tag.color, 18.dp) },
             ) {
                 SortChips(prefs.sort) { vm.setSort(it) }
             }
@@ -130,11 +158,13 @@ fun TagScreen(vm: FilesViewModel, tagId: String, prefs: FilesPrefsSnapshot, back
         if (items != null && shown.isEmpty()) {
             item { EmptyState(FilesIcons.Tag, "Aucun élément", "Ajoutez ce tag depuis le menu d'un fichier (appui long › Tags).") }
         } else {
-            fileItems(vm, shown, prefs.viewMode, false, emptyList(), onClick = { vm.open(it) }, onLongClick = { dialogs.menuFor = listOf(it) })
+            fileItems(vm, shown, prefs.viewMode, sel, dialogs, columns)
         }
-        item { Spacer(Modifier.height(BottomBarSpace)) }
+        item { BottomSpacer() }
     }
-    ItemDialogsHost(vm, dialogs, showReveal = true)
+    SelectionActionsBar(vm, sel, shown, dialogs)
+    }
+    ItemDialogsHost(vm, dialogs, showReveal = true, afterChange = { sel.end() })
 }
 
 /** « Supprimés récemment » : récupérer ou supprimer définitivement ; effacement auto après 30 jours. */
@@ -175,7 +205,7 @@ fun TrashScreen(vm: FilesViewModel, backLabel: String, onBack: () -> Unit) {
                 )
             }
         }
-        item { Spacer(Modifier.height(BottomBarSpace)) }
+        item { BottomSpacer() }
     }
 
     if (menu) {
