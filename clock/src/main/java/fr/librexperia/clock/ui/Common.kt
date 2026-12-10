@@ -21,6 +21,7 @@ import androidx.compose.foundation.layout.WindowInsets
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
+import androidx.compose.foundation.layout.defaultMinSize
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.statusBars
@@ -127,10 +128,12 @@ fun TextAction(text: String, onClick: () -> Unit, enabled: Boolean = true, bold:
         text,
         style = if (bold) Libre.type.headline else Libre.type.body.copy(fontSize = 17.sp),
         color = if (enabled) color else Libre.colors.textTertiary,
+        textAlign = TextAlign.Center,
         modifier = Modifier
+            .defaultMinSize(minWidth = 44.dp, minHeight = 44.dp)
             .clip(RoundedCornerShape(10.dp))
             .clickable(enabled = enabled, role = Role.Button, onClick = onClick)
-            .padding(horizontal = 10.dp, vertical = 8.dp),
+            .padding(horizontal = 10.dp, vertical = 11.dp),
     )
 }
 
