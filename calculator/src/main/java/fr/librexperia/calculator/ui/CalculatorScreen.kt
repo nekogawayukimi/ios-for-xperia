@@ -163,6 +163,8 @@ private fun StandardLayout(
         val byHeight = (maxHeight - 300.dp - 14.dp * 4) / 5
         val key = min(min(byWidth, byHeight), 88.dp).coerceAtLeast(56.dp)
         val rowGap = 14.dp
+        // Le 0 couvre deux touches et l'espace entre elles.
+        val zeroWidth = (maxWidth - side * 2 + key * 2) / 3
         Column(Modifier.fillMaxSize().padding(horizontal = side)) {
             topBar(Modifier.padding(top = 4.dp))
             Spacer(Modifier.weight(1f))
@@ -192,7 +194,6 @@ private fun StandardLayout(
                     }
                 }
                 Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.SpaceBetween) {
-                    val zeroWidth = maxWidth - side * 2 - key * 2 - (maxWidth - side * 2 - key * 4) / 3 * 2
                     KeyFor(digitKey(0), model, font, Modifier.width(zeroWidth).height(key), startAligned = true, startPadding = key * 0.36f)
                     KeyFor(KeySpec(",", KeyKind.Digit) { decimal() }, model, font, Modifier.size(key))
                     KeyFor(KeySpec("=", KeyKind.Operator) { equals() }, model, font, Modifier.size(key))
