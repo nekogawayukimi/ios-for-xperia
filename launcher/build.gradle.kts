@@ -9,6 +9,10 @@ android {
     defaultConfig {
         applicationId = "fr.librexperia.launcher"
     }
+    // Tests d'interface Compose sur la JVM (Robolectric) : la CI n'a pas d'émulateur.
+    testOptions {
+        unitTests.isIncludeAndroidResources = true
+    }
 }
 
 dependencies {
@@ -19,4 +23,9 @@ dependencies {
     implementation(libs.androidx.profileinstaller)
     testImplementation(libs.junit)
     testImplementation(libs.json)
+    testImplementation(libs.robolectric)
+    testImplementation(platform(libs.compose.bom))
+    testImplementation(libs.compose.ui.test.junit4)
+    debugImplementation(platform(libs.compose.bom))
+    debugImplementation(libs.compose.ui.test.manifest)
 }
