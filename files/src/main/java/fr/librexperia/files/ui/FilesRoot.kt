@@ -32,6 +32,11 @@ import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material3.Icon
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.key
+import androidx.compose.runtime.remember
+import androidx.compose.foundation.layout.WindowInsetsSides
+import androidx.compose.foundation.layout.only
+import androidx.compose.foundation.layout.safeDrawing
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
@@ -74,7 +79,7 @@ fun FilesRoot(vm: FilesViewModel, prefs: FilesPrefsSnapshot, themeMode: ThemeMod
     val tab = vm.tab
     BackHandler(enabled = vm.preview != null || stack.size > 1) { vm.back() }
 
-    Box(Modifier.fillMaxSize().background(Libre.colors.background)) {
+    Box(Modifier.fillMaxSize().background(Libre.colors.background).windowInsetsPadding(WindowInsets.safeDrawing.only(WindowInsetsSides.Horizontal))) {
         AnimatedContent(
             targetState = Triple(tab, stack.size, route),
             transitionSpec = {
@@ -132,6 +137,22 @@ fun FilesRoot(vm: FilesViewModel, prefs: FilesPrefsSnapshot, themeMode: ThemeMod
                     }
                 }
             }
+            if (vm.pick != null && !vm.hideTabBar) {
+                Row(
+                    Modifier.padding(horizontal = 12.dp).padding(bottom = 10.dp).fillMaxWidth()
+                        .glass(RoundedCornerShape(22.dp), barGlass()).padding(start = 16.dp, end = 6.dp, top = 6.dp, bottom = 6.dp),
+                    verticalAlignment = Alignment.CenterVertically,
+                ) {
+                    Text(
+                        if (vm.pick?.multiple == true) "Touchez un fichier pour le choisir, ou maintenez pour en choisir plusieurs." else "Touchez un fichier pour le choisir.",
+                        style = Libre.type.footnote, color = Libre.colors.textPrimary, modifier = Modifier.weight(1f),
+                    )
+                    Text(
+                        "Annuler", style = Libre.type.footnote.copy(fontWeight = FontWeight.SemiBold), color = Libre.colors.accent,
+                        modifier = Modifier.clip(RoundedCornerShape(14.dp)).clickable(role = Role.Button) { vm.onPickCancelled?.invoke() }.padding(horizontal = 12.dp, vertical = 12.dp),
+                    )
+                }
+            }
             AnimatedVisibility(!vm.hideTabBar, enter = fadeIn(), exit = fadeOut()) {
                 TabBar(tab) { vm.selectTab(it) }
             }
@@ -142,8 +163,11 @@ fun FilesRoot(vm: FilesViewModel, prefs: FilesPrefsSnapshot, themeMode: ThemeMod
             enter = if (reduceMotion) fadeIn() else scaleIn(initialScale = 0.92f) + fadeIn(),
             exit = if (reduceMotion) fadeOut() else scaleOut(targetScale = 0.92f) + fadeOut(),
         ) {
-            val item = vm.preview
-            if (item != null) PreviewScreen(vm, item) { vm.preview = null }
+            // Garde la dernière requête pendant l'animation de fermeture.
+            val last = remember { arrayOfNulls<fr.librexperia.files.PreviewRequest>(1) }
+            val current = vm.preview
+            if (current != null) last[0] = current
+            (current ?: last[0])?.let { req -> key(req.items) { PreviewScreen(vm, req) { vm.preview = null } } }
         }
 
         vm.busy?.let { BusyOverlay(it) }

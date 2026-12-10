@@ -83,9 +83,20 @@ class FileRepository(private val context: Context, private val trash: TrashStore
         return out
     }
 
-    /** Fichiers modifiés récemment, sur tous les volumes, du plus récent au plus ancien. */
-    fun recents(limit: Int = 150): List<FileItem> =
-        query("${MediaStore.Files.FileColumns.MIME_TYPE} IS NOT NULL AND ${MediaStore.Files.FileColumns.SIZE} > 0", null, limit)
+    /**
+     * Fichiers récents : modifiés récemment (index MediaStore) ou ouverts dans l'app ([opened],
+     * chemin → date d'ouverture). La date retenue est la plus récente des deux.
+     */
+    fun recents(opened: Map<String, Long> = emptyMap(), limit: Int = 150): List<FileItem> {
+        val modified = query("${MediaStore.Files.FileColumns.MIME_TYPE} IS NOT NULL AND ${MediaStore.Files.FileColumns.SIZE} > 0", null, limit)
+        val byPath = LinkedHashMap<String, FileItem>()
+        modified.forEach { byPath[it.path] = it }
+        opened.forEach { (path, at) ->
+            val base = byPath[path] ?: runCatching { FileItem.of(File(path)) }.getOrNull() ?: return@forEach
+            byPath[path] = if (at > base.modified) base.copy(modified = at) else base
+        }
+        return byPath.values.sortedByDescending { it.modified }.take(limit)
+    }
 
     /** Recherche dans tout le stockage (index MediaStore, fichiers et dossiers). */
     fun searchEverywhere(query: String, limit: Int = 300): List<FileItem> {

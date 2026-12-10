@@ -32,6 +32,15 @@ import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.statusBars
 import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.layout.windowInsetsPadding
+import androidx.compose.foundation.layout.WindowInsetsSides
+import androidx.compose.foundation.layout.displayCutout
+import androidx.compose.foundation.layout.only
+import androidx.compose.foundation.pager.HorizontalPager
+import androidx.compose.foundation.pager.rememberPagerState
+import androidx.compose.animation.AnimatedVisibility
+import androidx.compose.animation.fadeIn
+import androidx.compose.animation.fadeOut
+import fr.librexperia.files.PreviewRequest
 import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.lazy.items
 import androidx.compose.foundation.rememberScrollState
@@ -85,30 +94,49 @@ import kotlinx.coroutines.sync.withLock
 import kotlinx.coroutines.withContext
 import java.io.File
 
-/** Aperçu plein écran d'un fichier, avec barre du haut et barre d'actions en verre. */
+/** Aperçu plein écran, avec balayage horizontal entre les fichiers de la liste d'origine. */
 @Composable
-fun PreviewScreen(vm: FilesViewModel, item: FileItem, onClose: () -> Unit) {
+fun PreviewScreen(vm: FilesViewModel, request: PreviewRequest, onClose: () -> Unit) {
     val context = LocalContext.current
     val dialogs = rememberItemDialogs()
+    val items = request.items
+    val pager = rememberPagerState(initialPage = request.index.coerceIn(0, (items.size - 1).coerceAtLeast(0))) { items.size }
     var chrome by remember { mutableStateOf(true) }
+    var zoomed by remember { mutableStateOf(false) }
+    LaunchedEffect(pager.settledPage) {
+        zoomed = false
+        val p = vm.preview
+        if (p != null && p.items == items && p.index != pager.settledPage) vm.preview = p.copy(index = pager.settledPage)
+        items.getOrNull(pager.settledPage)?.let { vm.recordOpened(it.path) }
+    }
+    val item = items.getOrNull(pager.currentPage.coerceAtMost(items.lastIndex)) ?: return
     val dark = item.kind == FileKind.Image || item.kind == FileKind.Video
     Box(Modifier.fillMaxSize().background(if (dark) Color.Black else Libre.colors.background)) {
-        Box(Modifier.fillMaxSize().pointerInput(Unit) { detectTapGestures(onTap = { if (dark) chrome = !chrome }) }) {
-            when (item.kind) {
-                FileKind.Image -> ImagePreview(item)
-                FileKind.Pdf -> PdfPreview(item)
-                FileKind.Text -> TextPreview(item)
-                FileKind.Video, FileKind.Audio -> MediaPreview(item)
-                FileKind.Archive -> if (item.extension == "zip") ZipPreview(vm, item) else OtherPreview(vm, item)
-                FileKind.Apk -> ApkPreview(vm, item)
-                else -> OtherPreview(vm, item)
+        HorizontalPager(
+            state = pager,
+            userScrollEnabled = !zoomed,
+            key = { items[it].path },
+            modifier = Modifier.fillMaxSize(),
+        ) { page ->
+            val it = items[page]
+            val active = page == pager.settledPage
+            Box(Modifier.fillMaxSize()) {
+                when (it.kind) {
+                    FileKind.Image -> ImagePreview(it, onTap = { chrome = !chrome }, onZoom = { z -> if (active) zoomed = z })
+                    FileKind.Pdf -> PdfPreview(it, onZoom = { z -> if (active) zoomed = z })
+                    FileKind.Text -> TextPreview(it)
+                    FileKind.Video, FileKind.Audio -> MediaPreview(it, active)
+                    FileKind.Archive -> if (it.extension == "zip") ZipPreview(vm, it) else OtherPreview(vm, it)
+                    FileKind.Apk -> ApkPreview(vm, it)
+                    else -> OtherPreview(vm, it)
+                }
             }
         }
-        if (chrome) {
+        AnimatedVisibility(chrome, enter = fadeIn(), exit = fadeOut(), modifier = Modifier.align(Alignment.TopCenter)) {
             Row(
                 Modifier
-                    .align(Alignment.TopCenter)
                     .windowInsetsPadding(WindowInsets.statusBars)
+                    .windowInsetsPadding(WindowInsets.displayCutout.only(WindowInsetsSides.Horizontal))
                     .padding(horizontal = 16.dp, vertical = 8.dp)
                     .fillMaxWidth(),
                 verticalAlignment = Alignment.CenterVertically,
@@ -116,17 +144,21 @@ fun PreviewScreen(vm: FilesViewModel, item: FileItem, onClose: () -> Unit) {
             ) {
                 GlassIconButton(LibreIcons.Close, "Fermer", onClose)
                 Column(
-                    Modifier.weight(1f).glass(RoundedCornerShape(20.dp), barGlass()).padding(horizontal = 14.dp, vertical = 5.dp),
+                    Modifier.weight(1f).glass(RoundedCornerShape(22.dp), barGlass()).padding(horizontal = 14.dp, vertical = 5.dp),
                     horizontalAlignment = Alignment.CenterHorizontally,
                 ) {
                     Text(item.name, style = Libre.type.callout.copy(fontWeight = FontWeight.SemiBold), color = Libre.colors.textPrimary, maxLines = 1, overflow = TextOverflow.Ellipsis)
-                    Text(Formats.size(item.size) + " · " + Formats.relative(item.modified), style = Libre.type.caption, color = Libre.colors.textSecondary, maxLines = 1)
+                    Text(
+                        (if (items.size > 1) "${pager.currentPage + 1} sur ${items.size} · " else "") + Formats.size(item.size) + " · " + Formats.relative(item.modified),
+                        style = Libre.type.caption, color = Libre.colors.textSecondary, maxLines = 1,
+                    )
                 }
                 GlassIconButton(FilesIcons.MoreCircle, "Plus", { dialogs.menuFor = listOf(item) })
             }
+        }
+        AnimatedVisibility(chrome, enter = fadeIn(), exit = fadeOut(), modifier = Modifier.align(Alignment.BottomCenter)) {
             SelectionBar(
                 enabled = true,
-                modifier = Modifier.align(Alignment.BottomCenter),
                 actions = listOf(
                     SelectionAction(FilesIcons.Share, "Partager") { shareFiles(context, vm, listOf(item)) },
                     SelectionAction(FilesIcons.Open, "Ouvrir avec") { openWith(context, vm, item) },
@@ -154,7 +186,7 @@ private fun Failure(message: String) {
 
 /** Image avec pincement pour zoomer et double appui (×1 / ×2,5). */
 @Composable
-private fun ImagePreview(item: FileItem) {
+private fun ImagePreview(item: FileItem, onTap: () -> Unit, onZoom: (Boolean) -> Unit) {
     BoxWithConstraints(Modifier.fillMaxSize()) {
         val density = LocalDensity.current
         val targetPx = with(density) { maxOf(maxWidth, maxHeight).toPx() * 1.6f }.toInt()
@@ -170,8 +202,7 @@ private fun ImagePreview(item: FileItem) {
                 }
             }
         }
-        var scale by remember { mutableFloatStateOf(1f) }
-        var offset by remember { mutableStateOf(Offset.Zero) }
+        val zoom = remember(item.path) { ZoomState() }
         when (val r = bmp) {
             null -> Loading()
             else -> r.fold(
@@ -180,16 +211,20 @@ private fun ImagePreview(item: FileItem) {
                         img, contentDescription = item.name, contentScale = ContentScale.Fit,
                         modifier = Modifier
                             .fillMaxSize()
+                            .pinchZoom(zoom, onZoomChange = onZoom)
                             .pointerInput(Unit) {
-                                detectTransformGestures { _, pan, zoom, _ ->
-                                    scale = (scale * zoom).coerceIn(1f, 6f)
-                                    offset = if (scale == 1f) Offset.Zero else offset + pan
-                                }
+                                detectTapGestures(
+                                    onTap = { onTap() },
+                                    onDoubleTap = { tap ->
+                                        if (zoom.zoomed) zoom.reset() else {
+                                            zoom.scale = 2.5f
+                                            zoom.apply(1f, Offset((size.width / 2f - tap.x) * 1.5f, (size.height / 2f - tap.y) * 1.5f), size.width, size.height)
+                                        }
+                                        onZoom(zoom.zoomed)
+                                    },
+                                )
                             }
-                            .pointerInput(Unit) {
-                                detectTapGestures(onDoubleTap = { if (scale > 1f) { scale = 1f; offset = Offset.Zero } else scale = 2.5f })
-                            }
-                            .graphicsLayer { scaleX = scale; scaleY = scale; translationX = offset.x; translationY = offset.y },
+                            .zoomLayer(zoom),
                     )
                 },
                 onFailure = { Failure("Impossible d'afficher cette image.") },
@@ -200,7 +235,7 @@ private fun ImagePreview(item: FileItem) {
 
 /** PDF page par page (PdfRenderer d'Android), rendu à la largeur de l'écran. */
 @Composable
-private fun PdfPreview(item: FileItem) {
+private fun PdfPreview(item: FileItem, onZoom: (Boolean) -> Unit) {
     val state = remember(item.path) {
         runCatching {
             val pfd = ParcelFileDescriptor.open(item.file, ParcelFileDescriptor.MODE_READ_ONLY)
@@ -214,9 +249,12 @@ private fun PdfPreview(item: FileItem) {
     val renderer = state.getOrNull()?.second
     if (renderer == null) { Failure("Ce PDF est illisible ou protégé par un mot de passe."); return }
     BoxWithConstraints(Modifier.fillMaxSize()) {
-        val widthPx = with(LocalDensity.current) { maxWidth.toPx() }.toInt().coerceAtMost(1600)
+        val widthPx = with(LocalDensity.current) { maxWidth.toPx() * 1.5f }.toInt().coerceAtMost(2000)
+        val zoom = remember(item.path) { ZoomState(maxScale = 4f) }
         LazyColumn(
-            Modifier.fillMaxSize().background(Color(0xFF2A2B30)),
+            Modifier.fillMaxSize().background(Color(0xFF2A2B30)).pinchZoom(zoom, verticalScrollInside = true, onZoomChange = onZoom)
+                .pointerInput(Unit) { detectTapGestures(onDoubleTap = { if (zoom.zoomed) zoom.reset() else zoom.scale = 2f; onZoom(zoom.zoomed) }) }
+                .zoomLayer(zoom),
             contentPadding = androidx.compose.foundation.layout.PaddingValues(top = 110.dp, bottom = 120.dp, start = 10.dp, end = 10.dp),
             verticalArrangement = Arrangement.spacedBy(10.dp),
         ) {
@@ -281,7 +319,7 @@ private fun TextPreview(item: FileItem) {
 
 /** Vidéo ou son : lecteur Android avec ses commandes. */
 @Composable
-private fun MediaPreview(item: FileItem) {
+private fun MediaPreview(item: FileItem, active: Boolean) {
     val audio = item.kind == FileKind.Audio
     Box(Modifier.fillMaxSize(), contentAlignment = Alignment.Center) {
         if (audio) {
@@ -291,6 +329,15 @@ private fun MediaPreview(item: FileItem) {
                 }
                 Text(item.name, style = Libre.type.headline, color = Libre.colors.textPrimary, textAlign = TextAlign.Center, modifier = Modifier.padding(horizontal = 32.dp))
             }
+        }
+        if (!active) {
+            if (!audio) {
+                Box(Modifier.fillMaxSize(), contentAlignment = Alignment.Center) {
+                    FileIcon(item, 220.dp)
+                    Icon(LibreIcons.Play, contentDescription = null, tint = Color.White, modifier = Modifier.size(56.dp))
+                }
+            }
+            return@Box
         }
         AndroidView(
             factory = { ctx ->

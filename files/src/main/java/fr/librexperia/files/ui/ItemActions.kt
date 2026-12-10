@@ -52,6 +52,8 @@ class ItemDialogs {
     var renaming by mutableStateOf<FileItem?>(null)
     var tagging by mutableStateOf<List<FileItem>?>(null)
     var info by mutableStateOf<FileItem?>(null)
+    /** Éléments à copier (false) ou à déplacer (true) via la feuille de destination. */
+    var transfer by mutableStateOf<Pair<List<FileItem>, Boolean>?>(null)
 }
 
 @Composable
@@ -87,8 +89,9 @@ fun itemActions(
         }
     }
     val edit = buildList {
-        add(SheetAction("Copier", FilesIcons.Copy) { vm.copy(items); vm.toast("Ouvrez un dossier puis touchez « Coller ».") ; afterChange() })
-        add(SheetAction("Déplacer", FilesIcons.Cut) { vm.cut(items); vm.toast("Ouvrez le dossier de destination puis touchez « Coller ».") ; afterChange() })
+        add(SheetAction("Copier", FilesIcons.Copy) { vm.copy(items); afterChange() })
+        add(SheetAction("Copier vers…", FilesIcons.Duplicate) { dialogs.transfer = items to false })
+        add(SheetAction("Déplacer…", FilesIcons.Browse) { dialogs.transfer = items to true })
         add(SheetAction("Dupliquer", FilesIcons.Duplicate) { vm.duplicate(items); afterChange() })
         if (single != null) add(SheetAction("Renommer", FilesIcons.Rename) { dialogs.renaming = single })
     }
@@ -136,6 +139,9 @@ fun ItemDialogsHost(vm: FilesViewModel, dialogs: ItemDialogs, showReveal: Boolea
     }
     dialogs.tagging?.let { items -> TagPicker(vm, items.map { it.path }, onDismiss = { dialogs.tagging = null }) }
     dialogs.info?.let { item -> InfoDialog(vm, item, onDismiss = { dialogs.info = null }) }
+    dialogs.transfer?.let { (items, move) ->
+        DestinationPicker(vm, items, move, onDismiss = { dialogs.transfer = null; afterChange() })
+    }
 }
 
 /** Choix des tags d'un ou plusieurs éléments ; reste ouvert pour en cocher plusieurs. */
