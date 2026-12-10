@@ -14,7 +14,7 @@ Références : cahier des charges et maquettes du projet (artifacts claude.ai).
 | `:core:design` | – | Système visuel « Libre Xperia » : couleurs, typographie Inter, verre, icônes au trait, ressorts | ✅ |
 | `:core:data` | – | Réglages partagés (thème), évaluateur de calculs | ✅ |
 | `:launcher` | `libre-xperia-launcher` | Accueil (rôle HOME) + couche d'écran de verrouillage | ✅ v0.1 |
-| `:phone` | `libre-xperia-phone` | App d'appel par défaut (rôle DIALER) | à venir |
+| `:phone` | `libre-xperia-phone` | App d'appel par défaut (rôles DIALER et filtrage d'appels) | ✅ v0.1 |
 | `:contacts` | `libre-xperia-contacts` | Contacts | à venir |
 | `:messages` | `libre-xperia-messages` | App SMS par défaut (rôle SMS) | à venir |
 | `:weather` | `libre-xperia-weather` | Météo (Open-Meteo) + widgets | à venir |
@@ -65,6 +65,29 @@ Pile : Kotlin 2.2, Jetpack Compose, minSdk 31, targetSdk/compileSdk 36, arm64.
   Minuteur du Centre de contrôle et les assistants ouvrent l'Horloge.
 - Widgets : cadran analogique 2×2, 4 villes 4×2, heure et date, chrono, minuteur,
   prochaine alarme. Les aiguilles et les compteurs sont animés par Android.
+## Téléphone (v0.1)
+
+- Onglets flottants en verre : Favoris, Récents, Contacts, Clavier, Messagerie.
+- Récents : Tous / Manqués, manqués en rouge, regroupement, bouton « i » (historique,
+  message, fiche, blocage), balayer pour supprimer.
+- Clavier : touches rondes de 80 dp avec lettres, suggestion de contact (numéro ou T9),
+  appui long sur 0 pour « + » et sur 1 pour la messagerie, codes opérateur (*#21#…).
+- Écran d'appel (au-dessus du verrouillage) : entrant (glisser pour répondre si verrouillé),
+  en cours (haut-parleur ou sortie audio, silence, ajouter, clavier DTMF, transférer),
+  boutons « Me rappeler », « Message » et « Renvoyer » vers le numéro de renvoi rapide
+  (Call.deflect, sinon refus pour déclencher le renvoi « si occupé »).
+- Double appel : Refuser, Raccrocher et répondre, Attente et répondre ; puis Permuter et
+  Fusionner. Transfert d'un appel décroché : direct ou « parler d'abord », si l'opérateur
+  l'accepte (capacités Telecom), sinon bouton grisé avec explication.
+- Choix de la SIM à chaque appel (ou SIM par défaut), capteur de proximité.
+- Blocage : liste ARCEP du démarchage, séries « commence par », « contient » et plages
+  (+33, 0033 et 0 normalisés), numéros masqués, numéros un par un (liste d'Android),
+  journal des appels bloqués. Les contacts ne sont jamais bloqués. Option SMS exposée à
+  l'app Messages par le fournisseur `content://fr.librexperia.phone.blocking/check?number=…`
+  (permission de signature `fr.librexperia.permission.READ_BLOCK_RULES`).
+- Renvoi d'appel par SIM via les codes GSM (**21*, **67*, **61* avec délai, **62*, ##002#,
+  vérification *#..#), double appel *43#, repli vers les réglages d'appel d'Android.
+- Sonnerie générale et sonneries par contact (jouées par Android), réponses par message.
 
 ## Télécharger les APK
 
