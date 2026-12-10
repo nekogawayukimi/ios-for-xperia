@@ -36,7 +36,8 @@ enum class TrackerCategory(val label: String, val description: String, val defau
     Strict(
         "Mode strict",
         "Journaux système de Google (Firebase Logging, qualité Wi-Fi, fiabilité réseau, " +
-            "variantes de Chrome). Peut gêner certaines fonctions : à désactiver en cas de souci.",
+            "variantes de Chrome) et DNS chiffré dns.google qui contourne le filtrage. " +
+            "Peut gêner certaines fonctions : à désactiver en cas de souci.",
         false,
     ),
 }
@@ -94,6 +95,7 @@ object DomainLists {
             "beacons4.gvt2.com",
             "beacons5.gvt2.com",
             "beacons.gcp.gvt2.com",
+            "dns.google", // DNS chiffré de Google codé en dur dans certaines apps : contourne le filtrage
         )
     }
 

@@ -33,6 +33,16 @@ data class Stats(
     val since: Long = System.currentTimeMillis(),
 )
 
+/** Serveur DNS auquel les requêtes autorisées sont transmises. */
+enum class UpstreamDns(val label: String, val detail: String, val addresses: List<String>) {
+    Network("DNS du réseau", "Celui de la box ou de l'opérateur (par défaut)", emptyList()),
+    Quad9("Quad9", "Fondation suisse à but non lucratif, sans journal d'adresse IP", listOf("9.9.9.9", "149.112.112.112")),
+    Cloudflare("Cloudflare", "1.1.1.1, journaux supprimés sous 25 h", listOf("1.1.1.1", "1.0.0.1")),
+}
+
+/** Réglages du tunnel : tout changement redémarre le VPN. */
+data class TunnelSettings(val upstream: UpstreamDns, val excludedApps: Set<String>)
+
 sealed interface ProtectionState {
     data object Off : ProtectionState
     data object Starting : ProtectionState
@@ -59,6 +69,17 @@ class PrivacyRepository(context: Context, scope: CoroutineScope) {
 
     private val _stats = MutableStateFlow(Stats())
     val stats: StateFlow<Stats> = _stats.asStateFlow()
+
+    private val _tunnel = MutableStateFlow(loadTunnel())
+    val tunnel: StateFlow<TunnelSettings> = _tunnel.asStateFlow()
+
+    /** Pause temporaire du filtrage (horodatage de fin, 0 = pas de pause). */
+    private val _pausedUntil = MutableStateFlow(0L)
+    val pausedUntil: StateFlow<Long> = _pausedUntil.asStateFlow()
+
+    /** « VPN permanent » et « Bloquer les connexions sans VPN » d'Android, lus par le service. */
+    val alwaysOn = MutableStateFlow(false)
+    val lockdown = MutableStateFlow(false)
 
     /** Nom du serveur DNS en amont utilisé (affiché dans l'app). */
     val upstreamLabel = MutableStateFlow<String?>(null)
@@ -96,6 +117,69 @@ class PrivacyRepository(context: Context, scope: CoroutineScope) {
 
     fun setState(s: ProtectionState) {
         _state.value = s
+        if (s != ProtectionState.On) _pausedUntil.value = 0L
+    }
+
+    fun pause(minutes: Int) {
+        _pausedUntil.value = if (minutes <= 0) 0L else System.currentTimeMillis() + minutes * 60_000L
+    }
+
+    fun isPaused(now: Long = System.currentTimeMillis()) = _pausedUntil.value > now
+
+    fun setUpstream(u: UpstreamDns) = updateTunnel { it.copy(upstream = u) }
+
+    fun setAppExcluded(pkg: String, excluded: Boolean) = updateTunnel {
+        it.copy(excludedApps = if (excluded) it.excludedApps + pkg else it.excludedApps - pkg)
+    }
+
+    private fun updateTunnel(f: (TunnelSettings) -> TunnelSettings) {
+        val t = f(_tunnel.value)
+        _tunnel.value = t
+        rulesPrefs.edit()
+            .putString(KEY_UPSTREAM, t.upstream.name)
+            .putStringSet(KEY_EXCLUDED, HashSet(t.excludedApps))
+            .apply()
+    }
+
+    private fun loadTunnel() = TunnelSettings(
+        upstream = rulesPrefs.getString(KEY_UPSTREAM, null)
+            ?.let { n -> UpstreamDns.entries.firstOrNull { it.name == n } } ?: UpstreamDns.Network,
+        excludedApps = rulesPrefs.getStringSet(KEY_EXCLUDED, emptySet()).orEmpty().toSet(),
+    )
+
+    /** Exporte règles et réglages en JSON (sauvegarde manuelle, partagée par l'utilisateur). */
+    fun exportJson(): String {
+        val r = _rules.value
+        val t = _tunnel.value
+        return JSONObject()
+            .put("format", "libre-xperia-privacy/1")
+            .put("categories", org.json.JSONArray(r.enabled.map { it.name }))
+            .put("allow", org.json.JSONArray(r.userAllow.sorted()))
+            .put("block", org.json.JSONArray(r.userBlock.sorted()))
+            .put("upstream", t.upstream.name)
+            .put("excludedApps", org.json.JSONArray(t.excludedApps.sorted()))
+            .toString(2)
+    }
+
+    /** Importe une sauvegarde ; renvoie le nombre de règles lues, ou null si le fichier est invalide. */
+    fun importJson(text: String): Int? {
+        val o = runCatching { JSONObject(text) }.getOrNull() ?: return null
+        if (o.optString("format") != "libre-xperia-privacy/1") return null
+        fun strings(key: String): Set<String> {
+            val a = o.optJSONArray(key) ?: return emptySet()
+            return (0 until a.length()).map { a.optString(it) }.filter { it.isNotEmpty() }.toSet()
+        }
+        val allow = strings("allow").filter { DomainFilter.isValidDomain(it) }.map { DomainFilter.normalize(it) }.toSet()
+        val block = strings("block").filter { DomainFilter.isValidDomain(it) }.map { DomainFilter.normalize(it) }.toSet() - allow
+        val cats = if (o.has("categories")) {
+            strings("categories").mapNotNull { n -> TrackerCategory.entries.firstOrNull { it.name == n } }.toSet()
+        } else {
+            TrackerCategory.entries.filter { it.defaultOn }.toSet()
+        }
+        updateRules { Rules(enabled = cats, userAllow = allow, userBlock = block) }
+        val up = UpstreamDns.entries.firstOrNull { it.name == o.optString("upstream") } ?: UpstreamDns.Network
+        updateTunnel { TunnelSettings(up, strings("excludedApps").filter { it.matches(Regex("[A-Za-z0-9_.]{1,255}")) }.toSet()) }
+        return allow.size + block.size
     }
 
     fun setCategory(c: TrackerCategory, on: Boolean) = updateRules {
@@ -217,5 +301,7 @@ class PrivacyRepository(context: Context, scope: CoroutineScope) {
         const val KEY_ENABLED = "enabled_categories"
         const val KEY_ALLOW = "user_allow"
         const val KEY_BLOCK = "user_block"
+        const val KEY_UPSTREAM = "upstream"
+        const val KEY_EXCLUDED = "excluded_apps"
     }
 }

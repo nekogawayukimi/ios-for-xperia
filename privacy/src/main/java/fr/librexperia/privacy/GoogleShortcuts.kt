@@ -56,10 +56,6 @@ object GoogleShortcuts {
             "Confidentialité d'Android",
             "Tableau de bord, autorisations, micro et caméra.",
         ) { it.tryStart(Intent(Settings.ACTION_PRIVACY_SETTINGS)) },
-        Shortcut(
-            "VPN permanent",
-            "Choisir Libre Xperia Confidentialité en « VPN permanent » pour une protection dès le démarrage.",
-        ) { it.tryStart(Intent(Settings.ACTION_VPN_SETTINGS)) },
     )
 
     val account: List<Shortcut> = listOf(
@@ -84,6 +80,10 @@ object GoogleShortcuts {
             web("https://myaccount.google.com/data-and-privacy"),
         ),
     )
+
+    fun openVpnSettings(context: Context) {
+        context.tryStart(Intent(Settings.ACTION_VPN_SETTINGS), Intent(Settings.ACTION_SETTINGS))
+    }
 
     fun openNetworkSettings(context: Context) {
         context.tryStart(Intent(Settings.ACTION_WIRELESS_SETTINGS), Intent(Settings.ACTION_SETTINGS))

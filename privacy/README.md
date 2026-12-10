@@ -17,7 +17,14 @@ Maps, Gmail, Drive, YouTube ni les notifications.
   l'utilisateur passent avant les listes.
 - `setMetered(false)` + réseaux sous-jacents suivis : le Play Store ne croit pas être
   sur un réseau limité.
-- Compatible « VPN permanent » d'Android et relance au démarrage.
+- Cache DNS local respectant les durées de vie (plafond 1 h, 2 000 entrées), vidé à
+  chaque changement de règles ou de réseau.
+- Choix du serveur DNS pour les requêtes autorisées : DNS du réseau (défaut), Quad9
+  ou Cloudflare.
+- Pause de 5 minutes (app, notification, tuile), apps exclues du filtrage
+  (`addDisallowedApplication`), tuile des réglages rapides.
+- Compatible « VPN permanent » d'Android et relance au démarrage. Alerte si
+  « Bloquer les connexions sans VPN » est activé (ce filtre ne transporte que le DNS).
 
 ## Catégories
 
@@ -27,7 +34,7 @@ Maps, Gmail, Drive, YouTube ni les notifications.
 | Mesure d'audience et télémétrie | oui | google-analytics.com, app-measurement.com (Firebase Analytics), firebaselogging-pa.googleapis.com |
 | Marketing et promotions | oui | googletagmanager.com, googleoptimize.com, growth-pa.googleapis.com |
 | Rapports de plantage | oui | crashlytics.com, crashlyticsreports-pa.googleapis.com |
-| Mode strict | non | firebaselogging.googleapis.com, mobilenetworkscoring-pa.googleapis.com, beacons*.gvt2.com, clientservices.googleapis.com |
+| Mode strict | non | firebaselogging.googleapis.com, mobilenetworkscoring-pa.googleapis.com, beacons*.gvt2.com, clientservices.googleapis.com, dns.google |
 
 Sources : liste « Android Enterprise network requirements » de Google (services à
 laisser passer), liste pihole-antitelemetry et étude de D. Leith (TCD) pour la
@@ -35,9 +42,10 @@ télémétrie et les risques de casse.
 
 ## Écrans
 
-Tableau de bord (état, compteurs, catégories, domaines les plus bloqués), journal des
-500 dernières requêtes (en mémoire seulement), règles personnelles, liste des services
-protégés, raccourcis vers les réglages Google (ID publicitaire, utilisation et
+Tableau de bord (état, pause, compteurs, répartition par catégorie, domaines les plus
+bloqués, test du blocage), journal des 500 dernières requêtes (en mémoire seulement,
+filtre et recherche), règles personnelles, apps exclues, serveur DNS, services
+protégés, export/import JSON des règles, raccourcis vers les réglages Google (ID publicitaire, utilisation et
 diagnostics, localisation, Mon Centre publicitaire, commandes de l'activité, Check-up
 Confidentialité).
 
@@ -51,3 +59,5 @@ Confidentialité).
 - Un « DNS privé » imposé (nom d'hôte) et les apps à DNS chiffré propre contournent
   le filtrage ; l'app prévient pour le DNS privé.
 - Un seul VPN actif à la fois sur Android.
+- DNS sur TCP non pris en charge : une réponse tronquée (plus de 1 232 octets, rare)
+  n'est pas relayée en TCP.
