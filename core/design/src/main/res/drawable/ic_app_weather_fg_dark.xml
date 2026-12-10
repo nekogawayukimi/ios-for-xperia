@@ -1,0 +1,25 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!-- Généré par tools/gen_icons.py : ne pas modifier à la main. -->
+<vector xmlns:android="http://schemas.android.com/apk/res/android"
+    xmlns:aapt="http://schemas.android.com/aapt"
+    android:width="108dp" android:height="108dp"
+    android:viewportWidth="108" android:viewportHeight="108">
+    <path android:pathData="M32.4426,38.75L29.4115,37M40.0407,32.3745L38.8436,29.0855M49.9593,32.3745L51.1564,29.0855M57.5574,38.75L60.5885,37M59.2797,48.5179L62.7265,49.1257M54.3204,57.1076L56.5702,59.7888M45,60.5L45,64" android:strokeColor="#FFFFD23F" android:strokeWidth="3" android:strokeLineCap="round" android:strokeLineJoin="round" />
+    <path android:pathData="M34.5,46a10.5,10.5 0 1,1 21,0a10.5,10.5 0 1,1 -21,0z">
+        <aapt:attr name="android:fillColor">
+            <gradient android:type="radial" android:centerX="45" android:centerY="43" android:gradientRadius="14">
+                <item android:offset="0" android:color="#FFFFF3A8" />
+                <item android:offset="0.7" android:color="#FFFFD23F" />
+                <item android:offset="1" android:color="#FFFFB21E" />
+            </gradient>
+        </aapt:attr>
+    </path>
+    <path android:pathData="M46,57a11,11 0 1,1 22,0a11,11 0 1,1 -22,0zM60.5,61a8,8 0 1,1 16,0a8,8 0 1,1 -16,0zM38,63a7.5,7.5 0 1,1 15,0a7.5,7.5 0 1,1 -15,0zM45.5,60h23a7.5,7.5 0 0,1 7.5,7.5v0a7.5,7.5 0 0,1 -7.5,7.5h-23a7.5,7.5 0 0,1 -7.5,-7.5v-0a7.5,7.5 0 0,1 7.5,-7.5z">
+        <aapt:attr name="android:fillColor">
+            <gradient android:type="linear" android:startX="54" android:startY="30" android:endX="54" android:endY="78">
+                <item android:offset="0" android:color="#FFF4F8FF" />
+                <item android:offset="1" android:color="#FFC9DAFF" />
+            </gradient>
+        </aapt:attr>
+    </path>
+</vector>

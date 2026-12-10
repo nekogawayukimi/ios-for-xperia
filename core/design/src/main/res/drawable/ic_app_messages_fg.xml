@@ -1,11 +1,12 @@
 <?xml version="1.0" encoding="utf-8"?>
+<!-- Généré par tools/gen_icons.py : ne pas modifier à la main. -->
 <vector xmlns:android="http://schemas.android.com/apk/res/android"
+    xmlns:aapt="http://schemas.android.com/aapt"
     android:width="108dp" android:height="108dp"
     android:viewportWidth="108" android:viewportHeight="108">
-    <group android:scaleX="1.5" android:scaleY="1.5"
-        android:translateX="36.0" android:translateY="36.0">
-        <path android:pathData="M12 4c4.6 0 8 3 8 6.8s-3.4 6.7-8 6.7c-1 0-2-.1-2.9-.4L5 19l1-3.4C4.8 14.4 4 12.7 4 10.8 4 7 7.4 4 12 4z"
-            android:strokeColor="#FFFFFF" android:strokeWidth="1.9"
-            android:strokeLineCap="round" android:strokeLineJoin="round" />
+    <group android:translateY="1.4">
+        <path android:pathData="M40.5,42h17c7.5,0,13.5,5.8,13.5,13s-6,13-13.5,13h-12.2l-8.6,6.2c-0.8,0.6-1.9-0.2-1.6-1.1l1.8-6.3C32.2,64.6,29,60.2,29,55c0-7.2,5-13,11.5-13zM38.9,55a2.6,2.6 0 1,1 5.2,0a2.6,2.6 0 1,1 -5.2,0zM47.4,55a2.6,2.6 0 1,1 5.2,0a2.6,2.6 0 1,1 -5.2,0zM55.9,55a2.6,2.6 0 1,1 5.2,0a2.6,2.6 0 1,1 -5.2,0z" android:fillColor="#24000000" android:fillType="evenOdd" />
     </group>
+    <path android:pathData="M55.5,30h12c6.4,0,11.5,5,11.5,11.2c0,4.3-2.4,8-6,9.9l0.9,4.9l-5.5-3.6h-12.9c-6.4,0-11.5-5-11.5-11.2S49.1,30,55.5,30z" android:fillColor="#80FFFFFF" />
+    <path android:pathData="M40.5,42h17c7.5,0,13.5,5.8,13.5,13s-6,13-13.5,13h-12.2l-8.6,6.2c-0.8,0.6-1.9-0.2-1.6-1.1l1.8-6.3C32.2,64.6,29,60.2,29,55c0-7.2,5-13,11.5-13zM38.9,55a2.6,2.6 0 1,1 5.2,0a2.6,2.6 0 1,1 -5.2,0zM47.4,55a2.6,2.6 0 1,1 5.2,0a2.6,2.6 0 1,1 -5.2,0zM55.9,55a2.6,2.6 0 1,1 5.2,0a2.6,2.6 0 1,1 -5.2,0z" android:fillColor="#FFFFFFFF" android:fillType="evenOdd" />
 </vector>

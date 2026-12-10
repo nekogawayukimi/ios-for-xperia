@@ -1,14 +1,16 @@
 <?xml version="1.0" encoding="utf-8"?>
+<!-- Généré par tools/gen_icons.py : ne pas modifier à la main. -->
 <vector xmlns:android="http://schemas.android.com/apk/res/android"
+    xmlns:aapt="http://schemas.android.com/aapt"
     android:width="108dp" android:height="108dp"
     android:viewportWidth="108" android:viewportHeight="108">
-    <group android:scaleX="1.5" android:scaleY="1.5"
-        android:translateX="36.0" android:translateY="36.0">
-        <path android:pathData="M6,5.5h12a2,2 0 0,1 2,2v10.5a2,2 0 0,1 -2,2h-12a2,2 0 0,1 -2,-2v-10.5a2,2 0 0,1 2,-2z"
-            android:strokeColor="#FFFFFF" android:strokeWidth="1.9"
-            android:strokeLineCap="round" android:strokeLineJoin="round" />
-        <path android:pathData="M4 10h16M8.5 3.5v4M15.5 3.5v4"
-            android:strokeColor="#FFFFFF" android:strokeWidth="1.9"
-            android:strokeLineCap="round" android:strokeLineJoin="round" />
+    <group android:translateY="1.4">
+        <path android:pathData="M40,33h28a9,9 0 0,1 9,9v24a9,9 0 0,1 -9,9h-28a9,9 0 0,1 -9,-9v-24a9,9 0 0,1 9,-9zM38.6,52a2.4,2.4 0 1,1 4.8,0a2.4,2.4 0 1,1 -4.8,0zM47.3,52a2.4,2.4 0 1,1 4.8,0a2.4,2.4 0 1,1 -4.8,0zM56,52a2.4,2.4 0 1,1 4.8,0a2.4,2.4 0 1,1 -4.8,0zM64.7,52a2.4,2.4 0 1,1 4.8,0a2.4,2.4 0 1,1 -4.8,0zM38.6,60.5a2.4,2.4 0 1,1 4.8,0a2.4,2.4 0 1,1 -4.8,0zM47.3,60.5a2.4,2.4 0 1,1 4.8,0a2.4,2.4 0 1,1 -4.8,0zM64.7,60.5a2.4,2.4 0 1,1 4.8,0a2.4,2.4 0 1,1 -4.8,0zM38.6,69a2.4,2.4 0 1,1 4.8,0a2.4,2.4 0 1,1 -4.8,0zM47.3,69a2.4,2.4 0 1,1 4.8,0a2.4,2.4 0 1,1 -4.8,0zM56,69a2.4,2.4 0 1,1 4.8,0a2.4,2.4 0 1,1 -4.8,0zM64.7,69a2.4,2.4 0 1,1 4.8,0a2.4,2.4 0 1,1 -4.8,0z" android:fillColor="#24000000" android:fillType="evenOdd" />
+        <path android:pathData="M41,28h0a2.5,2.5 0 0,1 2.5,2.5v6a2.5,2.5 0 0,1 -2.5,2.5h-0a2.5,2.5 0 0,1 -2.5,-2.5v-6a2.5,2.5 0 0,1 2.5,-2.5z" android:fillColor="#24000000" />
+        <path android:pathData="M67,28h0a2.5,2.5 0 0,1 2.5,2.5v6a2.5,2.5 0 0,1 -2.5,2.5h-0a2.5,2.5 0 0,1 -2.5,-2.5v-6a2.5,2.5 0 0,1 2.5,-2.5z" android:fillColor="#24000000" />
     </group>
+    <path android:pathData="M40,33h28a9,9 0 0,1 9,9v24a9,9 0 0,1 -9,9h-28a9,9 0 0,1 -9,-9v-24a9,9 0 0,1 9,-9zM38.6,52a2.4,2.4 0 1,1 4.8,0a2.4,2.4 0 1,1 -4.8,0zM47.3,52a2.4,2.4 0 1,1 4.8,0a2.4,2.4 0 1,1 -4.8,0zM56,52a2.4,2.4 0 1,1 4.8,0a2.4,2.4 0 1,1 -4.8,0zM64.7,52a2.4,2.4 0 1,1 4.8,0a2.4,2.4 0 1,1 -4.8,0zM38.6,60.5a2.4,2.4 0 1,1 4.8,0a2.4,2.4 0 1,1 -4.8,0zM47.3,60.5a2.4,2.4 0 1,1 4.8,0a2.4,2.4 0 1,1 -4.8,0zM64.7,60.5a2.4,2.4 0 1,1 4.8,0a2.4,2.4 0 1,1 -4.8,0zM38.6,69a2.4,2.4 0 1,1 4.8,0a2.4,2.4 0 1,1 -4.8,0zM47.3,69a2.4,2.4 0 1,1 4.8,0a2.4,2.4 0 1,1 -4.8,0zM56,69a2.4,2.4 0 1,1 4.8,0a2.4,2.4 0 1,1 -4.8,0zM64.7,69a2.4,2.4 0 1,1 4.8,0a2.4,2.4 0 1,1 -4.8,0z" android:fillColor="#FFFFFFFF" android:fillType="evenOdd" />
+    <path android:pathData="M41,28h0a2.5,2.5 0 0,1 2.5,2.5v6a2.5,2.5 0 0,1 -2.5,2.5h-0a2.5,2.5 0 0,1 -2.5,-2.5v-6a2.5,2.5 0 0,1 2.5,-2.5z" android:fillColor="#FFFFFFFF" />
+    <path android:pathData="M67,28h0a2.5,2.5 0 0,1 2.5,2.5v6a2.5,2.5 0 0,1 -2.5,2.5h-0a2.5,2.5 0 0,1 -2.5,-2.5v-6a2.5,2.5 0 0,1 2.5,-2.5z" android:fillColor="#FFFFFFFF" />
+    <path android:pathData="M54.2,60.5a4.2,4.2 0 1,1 8.4,0a4.2,4.2 0 1,1 -8.4,0z" android:fillColor="#FFFF3B5C" />
 </vector>
