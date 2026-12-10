@@ -56,7 +56,9 @@ class MainActivity : ComponentActivity() {
         super.onCreate(savedInstanceState)
         val app = PhoneApp.instance
         refreshRoles()
-        handleIntent(intent)
+        // Pas de nouvel appel quand l'activité est recréée ou rouverte depuis les récents
+        // (Android redonne alors l'intention d'origine).
+        if (savedInstanceState == null && intent.flags and Intent.FLAG_ACTIVITY_LAUNCHED_FROM_HISTORY == 0) handleIntent(intent)
         setContent {
             val prefs by app.settings.prefs.collectAsState(initial = PhonePrefs())
             LibreTheme(prefs.themeMode) {
@@ -104,7 +106,12 @@ class MainActivity : ComponentActivity() {
                     if (number.isNotEmpty()) dialNumber = number
                 }
             }
-            Intent.ACTION_CALL -> {
+            // Appel direct seulement via l'alias protégé par CALL_PHONE ; un ACTION_CALL envoyé
+            // explicitement à MainActivity (par une app sans ce droit) ne fait que remplir le clavier.
+            Intent.ACTION_CALL -> if (intent.component?.className != CALL_ALIAS) {
+                tab = Tab.Keypad
+                if (number.isNotEmpty()) dialNumber = number
+            } else {
                 if (number.isNotEmpty()) {
                     if (GsmCodes.isServiceCode(number)) CallActions.sendServiceCode(this, number)
                     else CallActions.placeCall(this, number)
@@ -163,5 +170,7 @@ class MainActivity : ComponentActivity() {
     companion object {
         const val ACTION_ADD_CALL = "fr.librexperia.phone.ADD_CALL"
         const val ACTION_SETTINGS = "fr.librexperia.phone.SETTINGS"
+        /** Alias exporté protégé par CALL_PHONE (voir le manifeste). */
+        const val CALL_ALIAS = "fr.librexperia.phone.CallAlias"
     }
 }

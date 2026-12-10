@@ -143,7 +143,18 @@ fun SettingsScreen(prefs: LauncherPrefs, onBack: () -> Unit) {
     val importLauncher = rememberLauncherForActivityResult(ActivityResultContracts.OpenDocument()) { uri ->
         if (uri != null) scope.launch {
             val ok = runCatching {
-                val text = withContext(Dispatchers.IO) { context.contentResolver.openInputStream(uri)?.use { it.readBytes().decodeToString() } } ?: error("vide")
+                val text = withContext(Dispatchers.IO) { context.contentResolver.openInputStream(uri)?.use { input ->
+                    // Une sauvegarde de disposition fait quelques Ko : on refuse au-delà de 4 Mo.
+                    val out = java.io.ByteArrayOutputStream()
+                    val buf = ByteArray(16 * 1024)
+                    while (true) {
+                        val n = input.read(buf)
+                        if (n < 0) break
+                        out.write(buf, 0, n)
+                        require(out.size() <= 4 * 1024 * 1024) { "trop gros" }
+                    }
+                    out.toString(Charsets.UTF_8.name())
+                } } ?: error("vide")
                 val o = JSONObject(text)
                 require(o.optString("app") == "libre-xperia-launcher")
                 s.importJson(o.getJSONObject("settings"))

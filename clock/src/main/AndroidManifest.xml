@@ -41,18 +41,30 @@
                 <action android:name="android.intent.action.MAIN" />
                 <category android:name="android.intent.category.LAUNCHER" />
             </intent-filter>
-            <!-- Intentions standard d'Android (Centre de contrôle, assistant, autres apps). -->
+            <!-- Afficher les alarmes ou les minuteurs : ouvert à toutes les apps. -->
+            <intent-filter>
+                <action android:name="android.intent.action.SHOW_ALARMS" />
+                <action android:name="android.intent.action.SHOW_TIMERS" />
+                <category android:name="android.intent.category.DEFAULT" />
+            </intent-filter>
+        </activity>
+
+        <!-- Régler, arrêter ou répéter une alarme ou un minuteur : réservé aux apps qui déclarent
+             la permission standard SET_ALARM (comme l'horloge d'Android). -->
+        <activity-alias
+            android:name=".ui.AlarmApiAlias"
+            android:exported="true"
+            android:permission="com.android.alarm.permission.SET_ALARM"
+            android:targetActivity=".ui.MainActivity">
             <intent-filter>
                 <action android:name="android.intent.action.SET_ALARM" />
-                <action android:name="android.intent.action.SHOW_ALARMS" />
                 <action android:name="android.intent.action.SET_TIMER" />
-                <action android:name="android.intent.action.SHOW_TIMERS" />
                 <action android:name="android.intent.action.DISMISS_ALARM" />
                 <action android:name="android.intent.action.SNOOZE_ALARM" />
                 <action android:name="android.intent.action.DISMISS_TIMER" />
                 <category android:name="android.intent.category.DEFAULT" />
             </intent-filter>
-        </activity>
+        </activity-alias>
 
         <activity
             android:name=".alarm.RingActivity"

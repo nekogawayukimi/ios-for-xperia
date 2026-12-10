@@ -67,7 +67,10 @@ class MainActivity : ComponentActivity() {
         val app = application as ClockApp
         if (savedInstanceState != null) tab.intValue = savedInstanceState.getInt("tab", TAB_ALARMS)
         else tab.intValue = getPreferences(MODE_PRIVATE).getInt("tab", TAB_ALARMS)
-        if (handleIntent(intent)) return
+        // Recréation ou réouverture depuis les récents : l'intention d'origine ne doit pas
+        // recréer une alarme ni relancer un minuteur.
+        val fresh = savedInstanceState == null && intent.flags and Intent.FLAG_ACTIVITY_LAUNCHED_FROM_HISTORY == 0
+        if (fresh && handleIntent(intent)) return
         setContent {
             val mode by app.settings.themeMode.collectAsState(initial = ThemeMode.Dark)
             LibreTheme(mode) {
@@ -106,6 +109,12 @@ class MainActivity : ComponentActivity() {
         intent ?: return false
         intent.getIntExtra(EXTRA_TAB, -1).takeIf { it in 0..3 }?.let { tab.intValue = it }
         val skipUi = intent.getBooleanExtra(AlarmClock.EXTRA_SKIP_UI, false)
+        // Régler, arrêter ou répéter une alarme : seulement via l'alias protégé par la permission
+        // standard SET_ALARM (comme l'horloge d'Android). Lancée directement, l'activité ouvre l'onglet.
+        if (intent.action in API_ACTIONS && intent.component?.className != API_ALIAS) {
+            tab.intValue = if (intent.action == AlarmClock.ACTION_SET_TIMER || intent.action == AlarmClock.ACTION_DISMISS_TIMER) TAB_TIMERS else TAB_ALARMS
+            return false
+        }
         when (intent.action) {
             AlarmClock.ACTION_SET_ALARM -> {
                 tab.intValue = TAB_ALARMS
@@ -162,6 +171,11 @@ class MainActivity : ComponentActivity() {
         const val TAB_STOPWATCH = 2
         const val TAB_TIMERS = 3
         private const val EXTRA_TAB = "fr.librexperia.clock.TAB"
+        private const val API_ALIAS = "fr.librexperia.clock.ui.AlarmApiAlias"
+        private val API_ACTIONS = setOf(
+            AlarmClock.ACTION_SET_ALARM, AlarmClock.ACTION_SET_TIMER, AlarmClock.ACTION_DISMISS_ALARM,
+            AlarmClock.ACTION_DISMISS_TIMER, AlarmClock.ACTION_SNOOZE_ALARM,
+        )
 
         fun intent(context: Context, tab: Int): Intent =
             Intent(context, MainActivity::class.java)
