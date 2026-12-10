@@ -20,6 +20,11 @@ android {
 // Les tests Robolectric ne doivent jamais bloquer la CI.
 tasks.withType<Test>().configureEach {
     timeout.set(Duration.ofMinutes(10))
+    testLogging {
+        exceptionFormat = org.gradle.api.tasks.testing.logging.TestExceptionFormat.FULL
+        events("failed")
+        showStandardStreams = true
+    }
 }
 
 dependencies {

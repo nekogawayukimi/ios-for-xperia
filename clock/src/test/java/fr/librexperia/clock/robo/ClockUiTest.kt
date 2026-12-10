@@ -7,6 +7,8 @@ import androidx.compose.ui.test.onAllNodesWithText
 import androidx.compose.ui.test.onNodeWithContentDescription
 import androidx.compose.ui.test.onNodeWithText
 import androidx.compose.ui.test.performClick
+import androidx.compose.ui.test.onRoot
+import androidx.compose.ui.test.printToString
 import fr.librexperia.clock.ClockApp
 import fr.librexperia.clock.ui.MainActivity
 import org.junit.Assert.assertEquals
@@ -34,6 +36,9 @@ class ClockUiTest {
         rule.onNodeWithContentDescription("Ajouter une alarme").performClick()
         rule.onNodeWithText("Enregistrer").performClick()
         rule.waitForIdle()
+        if (app.store.alarms.value.isEmpty()) {
+            println("DEBUG-TREE " + rule.onRoot(useUnmergedTree = true).printToString(maxDepth = 60))
+        }
         assertEquals(1, app.store.alarms.value.size)
         assertTrue(app.store.alarms.value.single().enabled)
     }
