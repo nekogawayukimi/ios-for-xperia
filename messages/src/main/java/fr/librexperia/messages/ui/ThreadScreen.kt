@@ -253,13 +253,11 @@ fun ThreadScreen(
                         }
                     }
                 }
-                AnimatedVisibility(
+                JumpButton(
                     showJump && !selecting,
-                    enter = fadeIn() + scaleIn(), exit = fadeOut() + scaleOut(),
-                    modifier = Modifier.align(Alignment.BottomCenter).padding(bottom = 8.dp),
-                ) {
-                    GlassCircleButton(MsgIcons.ArrowDown, "Aller aux derniers messages", { scope.launch { listState.animateScrollToItem(0) } }, size = 40.dp, iconSize = 18.dp)
-                }
+                    { scope.launch { listState.animateScrollToItem(0) } },
+                    Modifier.align(Alignment.BottomCenter).padding(bottom = 8.dp),
+                )
             }
             when {
                 selecting -> SelectionBar(
@@ -297,6 +295,13 @@ fun ThreadScreen(
         if (details) DetailsSheet(info, actions, onView = { viewer = it }, onDismiss = { details = false })
         infoOf?.let { m -> MessageInfoSheet(m, info, onDismiss = { infoOf = null }) }
         viewer?.let { part -> PhotoViewer(part, actions, onClose = { viewer = null }) }
+    }
+}
+
+@Composable
+private fun JumpButton(visible: Boolean, onClick: () -> Unit, modifier: Modifier) {
+    AnimatedVisibility(visible, modifier = modifier, enter = fadeIn() + scaleIn(), exit = fadeOut() + scaleOut()) {
+        GlassCircleButton(MsgIcons.ArrowDown, "Aller aux derniers messages", onClick, size = 40.dp, iconSize = 18.dp)
     }
 }
 

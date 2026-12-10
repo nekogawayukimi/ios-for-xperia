@@ -100,7 +100,7 @@ class Scheduler(private val context: Context) {
             }.getOrDefault(false)
             if (ok) a.copy(uri = Uri.fromFile(f).toString(), sizeBytes = f.length()) else null
         }
-        val s = ScheduledMessage(id, message.threadId, message.recipients, message.text, copies, message.subId, message.subject, at)
+        val s = ScheduledMessage(id, message.threadId, message.recipients, message.text, copies, message.subscriptionId, message.subject, at)
         lock.withLock { write(read() + s) }
         arm()
         s
