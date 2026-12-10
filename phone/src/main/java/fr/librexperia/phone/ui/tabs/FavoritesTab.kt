@@ -90,7 +90,7 @@ fun FavoritesTab(refreshTick: Int, nav: Nav) {
                             Modifier
                                 .fillMaxWidth()
                                 .heightIn(min = 60.dp)
-                                .clickable(enabled = !editing) { c.primary?.let { CallActions.placeCall(context, it.number) } }
+                                .clickable(enabled = !editing) { c.primary?.let { CallActions.dial(context, it.number) } }
                                 .padding(horizontal = 12.dp, vertical = 8.dp),
                             verticalAlignment = Alignment.CenterVertically,
                             horizontalArrangement = Arrangement.spacedBy(12.dp),

@@ -97,6 +97,9 @@ fun PhoneHome(
         }
     }
     var missedBadge by remember { mutableStateOf(0) }
+    androidx.compose.runtime.LaunchedEffect(refreshTick, tab) {
+        if (tab != Tab.Recents) missedBadge = fr.librexperia.phone.PhoneApp.instance.callLog.countNewMissed()
+    }
     BackHandler(enabled = nav.stack.isNotEmpty()) { nav.pop() }
 
     Box(Modifier.fillMaxSize().background(Libre.colors.background)) {

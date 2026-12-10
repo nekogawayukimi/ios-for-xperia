@@ -43,6 +43,16 @@ data class PhonePrefs(
     val forwardTargets: Map<String, String> = emptyMap(),
     val dtmfTones: Boolean = true,
     val callbackReminderMinutes: Int = 60,
+    /** Annonce du nom de l'appelant : "off", "headphones" ou "always". */
+    val announceCalls: String = "off",
+    /** Réponse automatique après N secondes (0 = désactivée). */
+    val autoAnswerSeconds: Int = 0,
+    /** Appels de numéros inconnus : pas de sonnerie, ils vont sur la messagerie et restent dans Récents. */
+    val silenceUnknown: Boolean = false,
+    /** Masquer mon numéro sur les appels sortants (préfixe #31#). */
+    val hideMyNumber: Boolean = false,
+    /** Ligne préférée par numéro (forme nationale → id du compte téléphonique). */
+    val preferredSims: Map<String, String> = emptyMap(),
 ) {
     val blockConfig: BlockConfig get() = BlockConfig(rules, blockArcep, blockHidden, blockSms)
 
@@ -74,6 +84,11 @@ class PhoneSettings(private val context: Context) {
         val FORWARD_TARGETS = stringPreferencesKey("forward_targets")
         val DTMF = booleanPreferencesKey("dtmf_tones")
         val CALLBACK_MIN = intPreferencesKey("callback_minutes")
+        val ANNOUNCE = stringPreferencesKey("announce_calls")
+        val AUTO_ANSWER = intPreferencesKey("auto_answer_s")
+        val SILENCE_UNKNOWN = booleanPreferencesKey("silence_unknown")
+        val HIDE_NUMBER = booleanPreferencesKey("hide_my_number")
+        val PREFERRED_SIMS = stringPreferencesKey("preferred_sims")
     }
 
     val prefs: Flow<PhonePrefs> = combine(store.data, common.themeMode) { p, theme ->
@@ -93,6 +108,11 @@ class PhoneSettings(private val context: Context) {
             forwardTargets = mapFromJson(p[K.FORWARD_TARGETS]),
             dtmfTones = p[K.DTMF] ?: true,
             callbackReminderMinutes = p[K.CALLBACK_MIN] ?: 60,
+            announceCalls = p[K.ANNOUNCE] ?: "off",
+            autoAnswerSeconds = p[K.AUTO_ANSWER] ?: 0,
+            silenceUnknown = p[K.SILENCE_UNKNOWN] ?: false,
+            hideMyNumber = p[K.HIDE_NUMBER] ?: false,
+            preferredSims = mapFromJson(p[K.PREFERRED_SIMS]),
         )
     }
 
@@ -111,6 +131,16 @@ class PhoneSettings(private val context: Context) {
     suspend fun setNoReplyDelay(s: Int) = store.edit { it[K.NO_REPLY_DELAY] = s }
     suspend fun setDtmfTones(v: Boolean) = store.edit { it[K.DTMF] = v }
     suspend fun setCallbackMinutes(m: Int) = store.edit { it[K.CALLBACK_MIN] = m }
+    suspend fun setAnnounceCalls(v: String) = store.edit { it[K.ANNOUNCE] = v }
+    suspend fun setAutoAnswer(s: Int) = store.edit { it[K.AUTO_ANSWER] = s }
+    suspend fun setSilenceUnknown(v: Boolean) = store.edit { it[K.SILENCE_UNKNOWN] = v }
+    suspend fun setHideMyNumber(v: Boolean) = store.edit { it[K.HIDE_NUMBER] = v }
+    suspend fun setPreferredSim(normalizedNumber: String, simId: String?) = store.edit {
+        val m = mapFromJson(it[K.PREFERRED_SIMS]).toMutableMap()
+        if (simId.isNullOrBlank()) m.remove(normalizedNumber) else m[normalizedNumber] = simId
+        it[K.PREFERRED_SIMS] = mapToJson(m)
+    }
+
     suspend fun setQuickReplies(list: List<String>) = store.edit {
         it[K.QUICK_REPLIES] = JSONArray().apply { list.filter { s -> s.isNotBlank() }.forEach { s -> put(s) } }.toString()
     }

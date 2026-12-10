@@ -187,6 +187,62 @@ fun SettingsScreen(prefs: PhonePrefs, nav: Nav, isScreening: Boolean, onRequestS
             )
         }
 
+        SectionHeader("Accessibilité et confidentialité")
+        CellGroup {
+            CellRow(
+                "Annoncer les appels",
+                subtitle = "Le nom de l'appelant est lu à voix haute",
+                value = when (prefs.announceCalls) { "always" -> "Toujours"; "headphones" -> "Casque seulement"; else -> "Jamais" },
+                onClick = {
+                    val o = listOf("off", "headphones", "always")
+                    scope.launch { app.settings.setAnnounceCalls(o[(o.indexOf(prefs.announceCalls) + 1) % o.size]) }
+                },
+            )
+            CellRow(
+                "Réponse automatique",
+                value = if (prefs.autoAnswerSeconds == 0) "Désactivée" else "Après ${prefs.autoAnswerSeconds} s",
+                onClick = {
+                    val o = listOf(0, 3, 5, 10, 15)
+                    scope.launch { app.settings.setAutoAnswer(o[(o.indexOf(prefs.autoAnswerSeconds) + 1) % o.size]) }
+                },
+            )
+            CellRow(
+                "Silence pour les appels inconnus",
+                subtitle = "Pas de sonnerie pour les numéros absents de vos contacts : ils vont sur la messagerie et restent dans Récents",
+                trailing = { LibreSwitch(prefs.silenceUnknown, { scope.launch { app.settings.setSilenceUnknown(it) } }) },
+            )
+            CellRow(
+                "Masquer mon numéro",
+                subtitle = "Ajoute #31# devant les numéros composés (sauf urgences)",
+                trailing = { LibreSwitch(prefs.hideMyNumber, { scope.launch { app.settings.setHideMyNumber(it) } }) },
+            )
+            CellRow(
+                "État de la présentation du numéro",
+                subtitle = "Demande à l'opérateur (code *#31#)",
+                titleColor = Libre.colors.accent,
+                onClick = { CallActions.sendServiceCode(context, GsmCodes.CLIR_QUERY) },
+            )
+            CellRow(
+                "RTT, ATS et appareils auditifs",
+                subtitle = "Réglages d'accessibilité des appels d'Android",
+                showChevron = true,
+                onClick = {
+                    runCatching { context.startActivity(Intent(android.telecom.TelecomManager.ACTION_SHOW_CALL_ACCESSIBILITY_SETTINGS)) }
+                        .onFailure { runCatching { context.startActivity(Intent(Settings.ACTION_ACCESSIBILITY_SETTINGS)) } }
+                },
+            )
+            CellRow(
+                "Messagerie vocale de l'opérateur",
+                subtitle = "Numéro du répondeur, notifications",
+                showChevron = true,
+                showDivider = false,
+                onClick = {
+                    runCatching { context.startActivity(Intent(android.telephony.TelephonyManager.ACTION_CONFIGURE_VOICEMAIL)) }
+                        .onFailure { CallActions.openSystemCallSettings(context) }
+                },
+            )
+        }
+
         SectionHeader("Affichage")
         CellGroup {
             CellRow(
@@ -215,7 +271,7 @@ fun SettingsScreen(prefs: PhonePrefs, nav: Nav, isScreening: Boolean, onRequestS
         }
         Spacer(Modifier.height(8.dp))
         CellGroup {
-            CellRow("Réglages d'appel d'Android", showChevron = true, showDivider = false, onClick = { CallActions.openSystemCallSettings(context) })
+            CellRow("Réglages d'appel d'Android", subtitle = "Appels Wi-Fi, VoLTE, interdiction d'appels", showChevron = true, showDivider = false, onClick = { CallActions.openSystemCallSettings(context) })
         }
     }
 

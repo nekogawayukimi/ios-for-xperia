@@ -55,6 +55,9 @@ fun RecentsTab(refreshTick: Int, nav: Nav, onMissedCount: (Int) -> Unit) {
     var groups by remember { mutableStateOf<List<RecentGroup>?>(null) }
     val contacts = remember { mutableStateMapOf<String, ContactMatch?>() }
     var reload by remember { mutableIntStateOf(0) }
+    var query by remember { mutableStateOf("") }
+    var editing by remember { mutableStateOf(false) }
+    var confirmClear by remember { mutableStateOf(false) }
 
     LaunchedEffect(refreshTick, reload) {
         val entries = app.callLog.load()
@@ -68,12 +71,34 @@ fun RecentsTab(refreshTick: Int, nav: Nav, onMissedCount: (Int) -> Unit) {
         }
     }
 
-    val shown = groups?.let { list -> if (filter == 1) list.filter { it.missed } else list }
+    val shown = groups?.let { list ->
+        val byKind = if (filter == 1) list.filter { it.missed } else list
+        val q = query.trim().lowercase()
+        if (q.isEmpty()) byKind else byKind.filter { g ->
+            val e = g.first
+            val name = contacts[PhoneNumbers.normalize(e.number)]?.name ?: e.cachedName ?: ""
+            name.lowercase().contains(q) ||
+                (PhoneNumbers.clean(q).length >= 2 && PhoneNumbers.normalize(e.number).contains(PhoneNumbers.normalize(PhoneNumbers.clean(q))))
+        }
+    }
 
     Column(Modifier.fillMaxSize()) {
         TabTitle("Récents", nav, leading = {
-            SegmentedControl(listOf("Tous", "Manqués"), filter, { filter = it }, Modifier.width(200.dp))
+            androidx.compose.foundation.layout.Row(verticalAlignment = Alignment.CenterVertically) {
+                Text(
+                    if (editing) "OK" else "Modifier", color = Libre.colors.accent, style = Libre.type.body,
+                    modifier = Modifier.clickableNoIndication { editing = !editing }.padding(end = 10.dp),
+                )
+                SegmentedControl(listOf("Tous", "Manqués"), filter, { filter = it }, Modifier.width(170.dp))
+            }
         })
+        fr.librexperia.design.SearchField(query, { query = it }, "Rechercher", Modifier.padding(horizontal = 16.dp, vertical = 4.dp).fillMaxWidth())
+        if (editing) {
+            Text(
+                "Effacer tout l'historique", color = Libre.colors.red, style = Libre.type.bodyStrong,
+                modifier = Modifier.padding(horizontal = 20.dp, vertical = 8.dp).clickableNoIndication { confirmClear = true },
+            )
+        }
         when {
             !app.callLog.canRead() -> EmptyState("Accès au journal d'appels", "Définissez Téléphone comme app d'appel par défaut pour voir vos appels récents.")
             shown == null -> Unit
@@ -89,9 +114,10 @@ fun RecentsTab(refreshTick: Int, nav: Nav, onMissedCount: (Int) -> Unit) {
                             }
                         }) {
                             RecentRow(
-                                g, match,
+                                g, match, editing = editing,
+                                onDelete = { scope.launch { app.callLog.delete(g.entries.map { it.id }); reload++ } },
                                 onClick = {
-                                    if (!g.first.hidden) CallActions.placeCall(context, g.first.number)
+                                    if (!g.first.hidden) CallActions.dial(context, g.first.number, video = g.first.video)
                                 },
                                 onInfo = { nav.push(Route.RecentDetail(g)) },
                             )
@@ -101,10 +127,33 @@ fun RecentsTab(refreshTick: Int, nav: Nav, onMissedCount: (Int) -> Unit) {
             }
         }
     }
+    if (confirmClear) {
+        androidx.compose.material3.AlertDialog(
+            onDismissRequest = { confirmClear = false },
+            containerColor = Libre.colors.cell,
+            title = { Text("Effacer tous les appels récents ?", color = Libre.colors.textPrimary, style = Libre.type.headline) },
+            text = { Text("L'historique des appels sera supprimé de ce téléphone. Cette action est définitive.", color = Libre.colors.textSecondary) },
+            confirmButton = {
+                androidx.compose.material3.TextButton(onClick = {
+                    confirmClear = false
+                    editing = false
+                    scope.launch { app.callLog.clearAll(); reload++ }
+                }) { Text("Effacer", color = Libre.colors.red) }
+            },
+            dismissButton = { androidx.compose.material3.TextButton(onClick = { confirmClear = false }) { Text("Annuler", color = Libre.colors.accent) } },
+        )
+    }
 }
 
 @Composable
-private fun RecentRow(g: RecentGroup, match: ContactMatch?, onClick: () -> Unit, onInfo: () -> Unit) {
+private fun RecentRow(
+    g: RecentGroup,
+    match: ContactMatch?,
+    editing: Boolean,
+    onDelete: () -> Unit,
+    onClick: () -> Unit,
+    onInfo: () -> Unit,
+) {
     val e = g.first
     val name = when {
         e.hidden -> "Numéro masqué"
@@ -130,6 +179,7 @@ private fun RecentRow(g: RecentGroup, match: ContactMatch?, onClick: () -> Unit,
         verticalAlignment = Alignment.CenterVertically,
         horizontalArrangement = Arrangement.spacedBy(12.dp),
     ) {
+        if (editing) SmallRoundIcon(fr.librexperia.design.LibreIcons.Minus, "Supprimer", onDelete, tint = Libre.colors.red)
         Avatar(if (e.hidden) null else name, match?.photoUri, 40.dp)
         Column(Modifier.weight(1f)) {
             Text(
