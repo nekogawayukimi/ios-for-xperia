@@ -198,7 +198,7 @@ fun HomeScreen(prefs: LauncherPrefs, state: HomeState, events: SharedFlow<HomeEv
         }
     }
 
-    fun previewDock(): List<HomeItem> {
+        val docked: List<HomeItem> = layout.dock.map { HomeItem.App(it) }
         val docked = layout.dock.map { HomeItem.App(it) }
         val d = state.drag ?: return docked
         val base = docked.filterNot { it.id == d.item.id }
