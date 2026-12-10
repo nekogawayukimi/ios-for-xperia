@@ -152,7 +152,7 @@ class ClockFlowTest {
 
     @Test fun setAlarmIntentFromAnotherApp() {
         val intent = Intent(AlarmClock.ACTION_SET_ALARM)
-            .setClass(app, MainActivity::class.java)
+            .setClassName(app, "fr.librexperia.clock.ui.AlarmApiAlias")
             .putExtra(AlarmClock.EXTRA_HOUR, 6)
             .putExtra(AlarmClock.EXTRA_MINUTES, 40)
             .putExtra(AlarmClock.EXTRA_MESSAGE, "Train")
@@ -167,11 +167,22 @@ class ClockFlowTest {
 
     @Test fun setTimerIntentFromControlCenter() {
         val intent = Intent(AlarmClock.ACTION_SET_TIMER)
-            .setClass(app, MainActivity::class.java)
+            .setClassName(app, "fr.librexperia.clock.ui.AlarmApiAlias")
             .putExtra(AlarmClock.EXTRA_LENGTH, 300)
             .putExtra(AlarmClock.EXTRA_SKIP_UI, true)
         Robolectric.buildActivity(MainActivity::class.java, intent).create()
         assertEquals(300_000L, app.store.timers.value.single().durationMs)
+    }
+
+    @Test fun setAlarmSentDirectlyToActivityIsIgnored() {
+        // Sans passer par l'alias protégé par SET_ALARM : aucune alarme créée.
+        val intent = Intent(AlarmClock.ACTION_SET_ALARM)
+            .setClass(app, MainActivity::class.java)
+            .putExtra(AlarmClock.EXTRA_HOUR, 6)
+            .putExtra(AlarmClock.EXTRA_SKIP_UI, true)
+        val activity = Robolectric.buildActivity(MainActivity::class.java, intent).create().get()
+        assertFalse(activity.isFinishing)
+        assertTrue(app.store.alarms.value.isEmpty())
     }
 
     @Test fun rebootReschedulesAlarms() {
