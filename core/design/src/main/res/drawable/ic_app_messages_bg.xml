@@ -7,8 +7,8 @@
     <path android:pathData="M0,0h108v108h-108z">
         <aapt:attr name="android:fillColor">
             <gradient android:type="linear" android:startX="30" android:startY="6" android:endX="78" android:endY="102">
-                <item android:offset="0" android:color="#FF53B4FF" />
-                <item android:offset="1" android:color="#FF2F5BF0" />
+                <item android:offset="0" android:color="#FF3EE08F" />
+                <item android:offset="1" android:color="#FF0E9B6C" />
             </gradient>
         </aapt:attr>
     </path>

@@ -290,7 +290,7 @@ ICONS = {
     "settings": ("Réglages", "#7D8BA3", "#3E4859", ("#E6EAF2", "#A9B3C4"), icon_settings),
     "phone": ("Téléphone", "#3EE08F", "#0E9B6C", ("#7BF0B4", "#2CCB83"), icon_phone),
     "contacts": ("Contacts", "#FFA24A", "#F0573C", ("#FFC48A", "#FF8352"), icon_contacts),
-    "messages": ("Messages", "#53B4FF", "#2F5BF0", ("#9CD3FF", "#5D8BFF"), icon_messages),
+    "messages": ("Messages", "#3EE08F", "#0E9B6C", ("#7BF0B4", "#2CCB83"), icon_messages),
     "weather": ("Météo", "#3BA7FF", "#1F48C9", ("#F4F8FF", "#C9DAFF"), icon_weather),
     "calculator": ("Calculatrice", "#FFB938", "#F2701E", ("#FFD27A", "#FF9A3C"), icon_calculator),
     "clock": ("Horloge", "#2E3655", "#0E1222", ("#FFFFFF", "#DCE2F2"), icon_clock),
