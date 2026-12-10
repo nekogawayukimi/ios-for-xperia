@@ -1,6 +1,7 @@
 package fr.librexperia.calendar
 
 import android.content.Intent
+import fr.librexperia.data.IncomingUris
 import android.net.Uri
 import android.os.Bundle
 import android.widget.Toast
@@ -128,6 +129,11 @@ class MainActivity : ComponentActivity() {
     /** Ouvre un fichier .ics : un seul événement va dans l'éditeur, plusieurs demandent confirmation. */
     private fun importIcs(intent: Intent) {
         val uri: Uri = intent.data ?: intent.parcelable(Intent.EXTRA_STREAM) ?: return
+        // Seulement un content:// d'une autre app (pas de file:// ni de nos propres fichiers).
+        if (!IncomingUris.isSafe(this, uri)) {
+            Toast.makeText(this, "Ce fichier ne peut pas être ouvert.", Toast.LENGTH_LONG).show()
+            return
+        }
         lifecycleScope.launch {
             val events = withContext(Dispatchers.IO) {
                 runCatching {

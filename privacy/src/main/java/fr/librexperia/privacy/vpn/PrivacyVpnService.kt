@@ -260,7 +260,10 @@ class PrivacyVpnService : VpnService() {
                     val resp = ByteArray(4096)
                     val p = DatagramPacket(resp, resp.size)
                     socket.receive(p)
-                    if (p.length >= 12 && DnsMessage.idOf(resp) == id) {
+                    // Réponse acceptée seulement si elle vient du serveur interrogé, port 53,
+                    // avec le même identifiant (contre l'empoisonnement du cache).
+                    val fromServer = p.address == server && p.port == 53
+                    if (fromServer && p.length >= 12 && DnsMessage.idOf(resp) == id) {
                         val answer = resp.copyOf(p.length)
                         reply(pkt, answer)
                         cache.put(q, answer, SystemClock.elapsedRealtime())

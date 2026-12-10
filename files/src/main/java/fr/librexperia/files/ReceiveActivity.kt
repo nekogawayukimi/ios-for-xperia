@@ -8,6 +8,7 @@ import android.os.Environment
 import android.widget.Toast
 import androidx.activity.ComponentActivity
 import androidx.lifecycle.lifecycleScope
+import fr.librexperia.data.IncomingUris
 import fr.librexperia.files.data.Importer
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.launch
@@ -27,7 +28,15 @@ class ReceiveActivity : ComponentActivity() {
             finish()
             return
         }
-        val uris = streams(intent)
+        // Seulement des content:// d'autres apps : sinon une app sans droit de stockage pourrait
+        // faire copier par Fichiers (qui a l'accès à tout le stockage) un fichier privé vers Téléchargements.
+        val received = streams(intent)
+        val uris = IncomingUris.filter(this, received)
+        if (received.isNotEmpty() && uris.isEmpty()) {
+            Toast.makeText(this, "Ce contenu ne peut pas être enregistré.", Toast.LENGTH_LONG).show()
+            finish()
+            return
+        }
         val text = intent.getStringExtra(Intent.EXTRA_TEXT)
         val dest = File(Environment.getExternalStoragePublicDirectory(Environment.DIRECTORY_DOWNLOADS), "Reçus")
         lifecycleScope.launch {

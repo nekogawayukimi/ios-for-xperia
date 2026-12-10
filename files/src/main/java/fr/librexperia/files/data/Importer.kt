@@ -19,13 +19,17 @@ object Importer {
         if (!destDir.isDirectory && !destDir.mkdirs()) throw FileOps.OpException("Impossible de créer « ${destDir.name} ».")
         return uris.mapIndexed { i, uri ->
             val raw = displayName(context, uri) ?: uri.lastPathSegment?.substringAfterLast('/') ?: "Fichier ${i + 1}"
-            val clean = raw.replace(Regex("[\\\\/:*?\"<>|]"), "_").ifBlank { "Fichier ${i + 1}" }
+            val clean = safeName(raw, "Fichier ${i + 1}")
             val target = File(destDir, Names.unique(clean, destDir.list()?.toSet() ?: emptySet()))
             val input = context.contentResolver.openInputStream(uri) ?: throw FileOps.OpException("« $clean » est illisible.")
             input.use { inp -> target.outputStream().use { inp.copyTo(it, 256 * 1024) } }
             target
         }
     }
+
+    /** Nom de fichier sûr : ni séparateur, ni caractère de contrôle, ni nom caché ou « .. ». */
+    fun safeName(raw: String, fallback: String): String =
+        raw.replace(Regex("[\\\\/:*?\"<>|\\p{Cntrl}]"), "_").trim().trimStart('.').take(120).ifBlank { fallback }
 
     fun importText(text: String, destDir: File, title: String = "Texte reçu"): File {
         destDir.mkdirs()

@@ -98,16 +98,25 @@
                 <data android:scheme="tel" />
             </intent-filter>
             <intent-filter>
-                <action android:name="android.intent.action.CALL" />
-                <category android:name="android.intent.category.DEFAULT" />
-                <data android:scheme="tel" />
-            </intent-filter>
-            <intent-filter>
                 <action android:name="android.intent.action.VIEW" />
                 <category android:name="android.intent.category.DEFAULT" />
                 <data android:mimeType="vnd.android.cursor.dir/calls" />
             </intent-filter>
         </activity>
+
+        <!-- ACTION_CALL appelle sans confirmation : réservé aux apps qui ont elles-mêmes CALL_PHONE.
+             MainActivity n'appelle directement que si elle est lancée par cet alias. -->
+        <activity-alias
+            android:name=".CallAlias"
+            android:exported="true"
+            android:permission="android.permission.CALL_PHONE"
+            android:targetActivity=".MainActivity">
+            <intent-filter>
+                <action android:name="android.intent.action.CALL" />
+                <category android:name="android.intent.category.DEFAULT" />
+                <data android:scheme="tel" />
+            </intent-filter>
+        </activity-alias>
 
         <!-- Écran d'appel : au-dessus du verrouillage, allume l'écran pour un appel entrant. -->
         <activity
@@ -153,6 +162,7 @@
             android:name=".telecom.BlockRulesProvider"
             android:authorities="fr.librexperia.phone.blocking"
             android:exported="true"
-            android:readPermission="fr.librexperia.permission.READ_BLOCK_RULES" />
+            android:readPermission="fr.librexperia.permission.READ_BLOCK_RULES"
+            android:writePermission="fr.librexperia.permission.READ_BLOCK_RULES" />
     </application>
 </manifest>

@@ -126,7 +126,7 @@ object CallNotifications {
         val title = name?.takeIf { it.isNotBlank() } ?: PhoneNumbers.format(number)
         val call = PendingIntent.getActivity(
             context, number.hashCode(),
-            Intent(context, MainActivity::class.java).setAction(Intent.ACTION_CALL).setData(android.net.Uri.fromParts("tel", number, null))
+            Intent(Intent.ACTION_CALL).setClassName(context, MainActivity.CALL_ALIAS).setData(android.net.Uri.fromParts("tel", number, null))
                 .addFlags(Intent.FLAG_ACTIVITY_NEW_TASK),
             PendingIntent.FLAG_UPDATE_CURRENT or PendingIntent.FLAG_IMMUTABLE,
         )

@@ -28,6 +28,7 @@ import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.ui.Modifier
 import androidx.core.content.IntentCompat
+import fr.librexperia.data.IncomingUris
 import androidx.lifecycle.lifecycleScope
 import fr.librexperia.design.Libre
 import fr.librexperia.design.LibreMotion
@@ -190,6 +191,8 @@ class MainActivity : ComponentActivity() {
             Intent.ACTION_SEND_MULTIPLE -> IntentCompat.getParcelableArrayListExtra(intent, Intent.EXTRA_STREAM, Uri::class.java).orEmpty()
             else -> emptyList()
         }
-        return uris.take(5).mapNotNull { attachmentFrom(this, it) }
+        // Seulement des content:// d'autres apps : un file:// ou notre propre fournisseur
+        // ferait joindre (et envoyer) nos fichiers privés.
+        return IncomingUris.filter(this, uris).take(5).mapNotNull { attachmentFrom(this, it) }
     }
 }
