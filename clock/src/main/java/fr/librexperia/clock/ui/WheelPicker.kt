@@ -27,7 +27,11 @@ import androidx.compose.ui.graphics.graphicsLayer
 import androidx.compose.ui.hapticfeedback.HapticFeedbackType
 import androidx.compose.ui.platform.LocalDensity
 import androidx.compose.ui.platform.LocalHapticFeedback
+import androidx.compose.ui.semantics.CustomAccessibilityAction
 import androidx.compose.ui.semantics.contentDescription
+import androidx.compose.ui.semantics.customActions
+import androidx.compose.runtime.rememberCoroutineScope
+import kotlinx.coroutines.launch
 import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.unit.Dp
@@ -87,6 +91,7 @@ fun WheelPicker(
     }
     val onChange by rememberUpdatedState(onValueChange)
     val haptics = LocalHapticFeedback.current
+    val scope = rememberCoroutineScope()
     val firstRun = remember { booleanArrayOf(true) }
     LaunchedEffect(selected) {
         onChange(selected)
@@ -100,7 +105,19 @@ fun WheelPicker(
             modifier = Modifier
                 .width(width)
                 .height(itemHeight * VISIBLE)
-                .semantics { contentDescription = "$description ${format(selected)}" },
+                .semantics {
+                    contentDescription = "$description ${format(selected)}"
+                    customActions = listOf(
+                        CustomAccessibilityAction("Augmenter") {
+                            scope.launch { state.animateScrollToItem(state.firstVisibleItemIndex + 1) }
+                            true
+                        },
+                        CustomAccessibilityAction("Diminuer") {
+                            scope.launch { state.animateScrollToItem((state.firstVisibleItemIndex - 1).coerceAtLeast(0)) }
+                            true
+                        },
+                    )
+                },
         ) {
             items(total) { index ->
                 Box(

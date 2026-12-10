@@ -26,6 +26,11 @@ data class Alarm(
     val isWake: Boolean = false,
     /** Heure (ms depuis l'époque) de la prochaine sonnerie après « Répéter ». */
     val snoozedUntil: Long? = null,
+    /** « Ignorer la prochaine » : toute sonnerie prévue jusqu'à cet instant (inclus) est sautée. */
+    val skipUntil: Long? = null,
+    /** Rappel de l'heure du coucher (alarme Réveil), [sleepGoalMinutes] avant la sonnerie. */
+    val bedtimeReminder: Boolean = false,
+    val sleepGoalMinutes: Int = 8 * 60,
 ) {
     val repeating: Boolean get() = days != 0
     fun ringsOn(day: DayOfWeek): Boolean = days and dayBit(day) != 0
@@ -48,15 +53,39 @@ object AlarmSchedule {
         if (snooze != null && snooze > now.toInstant().toEpochMilli()) {
             return ZonedDateTime.ofInstant(java.time.Instant.ofEpochMilli(snooze), now.zone)
         }
-        val time = LocalTime.of(alarm.hour, alarm.minute)
-        for (offset in 0..7L) {
-            val date: LocalDate = now.toLocalDate().plusDays(offset)
-            if (alarm.repeating && !alarm.ringsOn(date.dayOfWeek)) continue
-            // ZonedDateTime.of décale l'heure si elle tombe dans un trou de changement d'heure.
-            val candidate = ZonedDateTime.of(date, time, now.zone)
-            if (candidate.isAfter(now)) return candidate
+        return occurrences(alarm, now).firstOrNull { c ->
+            val skip = alarm.skipUntil
+            skip == null || c.toInstant().toEpochMilli() > skip
         }
-        return null
+    }
+
+    /** Sonnerie prévue sans tenir compte de « Ignorer la prochaine » ni de la répétition. */
+    fun scheduled(alarm: Alarm, now: ZonedDateTime): ZonedDateTime? =
+        if (!alarm.enabled) null else occurrences(alarm, now).firstOrNull()
+
+    /** Prochaines occurrences sur 15 jours (assez pour sauter une semaine entière). */
+    private fun occurrences(alarm: Alarm, now: ZonedDateTime): Sequence<ZonedDateTime> {
+        val time = LocalTime.of(alarm.hour, alarm.minute)
+        return (0..15L).asSequence().mapNotNull { offset ->
+            val date: LocalDate = now.toLocalDate().plusDays(offset)
+            if (alarm.repeating && !alarm.ringsOn(date.dayOfWeek)) return@mapNotNull null
+            // ZonedDateTime.of décale l'heure si elle tombe dans un trou de changement d'heure.
+            ZonedDateTime.of(date, time, now.zone).takeIf { it.isAfter(now) }
+        }
+    }
+
+    /** Une sonnerie est-elle actuellement ignorée ? Renvoie l'occurrence sautée. */
+    fun skipped(alarm: Alarm, now: ZonedDateTime): ZonedDateTime? {
+        val skip = alarm.skipUntil ?: return null
+        if (!alarm.enabled || alarm.snoozedUntil != null) return null
+        return occurrences(alarm, now).firstOrNull()?.takeIf { it.toInstant().toEpochMilli() <= skip }
+    }
+
+    /** Heure du rappel du coucher pour la prochaine sonnerie, si elle est dans le futur. */
+    fun bedtime(alarm: Alarm, now: ZonedDateTime): ZonedDateTime? {
+        if (!alarm.bedtimeReminder) return null
+        val wake = next(alarm, now) ?: return null
+        return wake.minusMinutes(alarm.sleepGoalMinutes.toLong()).takeIf { it.isAfter(now) }
     }
 
     /** Texte de répétition : « Tous les jours », « En semaine », « lun. mer. ven. »… */

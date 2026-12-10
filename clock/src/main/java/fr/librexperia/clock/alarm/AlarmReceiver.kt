@@ -5,7 +5,10 @@ import android.content.Context
 import android.content.Intent
 import androidx.core.content.ContextCompat
 import fr.librexperia.clock.ClockApp
+import fr.librexperia.clock.data.AlarmSchedule
 import fr.librexperia.clock.data.Ringing
+import java.time.Duration
+import java.time.ZonedDateTime
 import fr.librexperia.clock.widget.Widgets
 
 /** Reçoit les alarmes programmées et les actions des notifications et des widgets. */
@@ -18,10 +21,11 @@ class AlarmReceiver : BroadcastReceiver() {
                 val alarm = app.store.alarm(id) ?: return
                 if (!alarm.enabled) return
                 // Une alarme sans répétition se désactive ; une alarme répétée passe au jour suivant.
-                val after = alarm.copy(snoozedUntil = null, enabled = alarm.repeating)
+                val after = alarm.copy(snoozedUntil = null, skipUntil = null, enabled = alarm.repeating)
                 app.store.updateAlarms { list -> list.map { if (it.id == id) after else it } }
-                app.scheduler.schedule(after)
+                app.scheduler.schedule(after, app.store.clockPrefs.value.upcomingNotice)
                 app.notifications.cancelSnoozed(id)
+                app.notifications.cancelUpcoming(id)
                 Widgets.updateAll(context)
                 RingService.start(
                     context,
@@ -57,6 +61,22 @@ class AlarmReceiver : BroadcastReceiver() {
                 app.notifications.cancelSnoozed(id)
             }
             ACTION_WIDGET_REFRESH -> Widgets.updateAll(context)
+            ACTION_UPCOMING -> {
+                val alarm = app.store.alarm(id) ?: return
+                if (!app.store.clockPrefs.value.upcomingNotice) return
+                val next = AlarmSchedule.next(alarm, ZonedDateTime.now()) ?: return
+                // Ne prévient que si la sonnerie est vraiment dans l'heure qui vient.
+                if (Duration.between(ZonedDateTime.now(), next).toMinutes() in 0..65) app.notifications.showUpcoming(alarm, next)
+            }
+            ACTION_SKIP_NEXT -> {
+                app.skipNextAlarm(id)
+                app.notifications.cancelUpcoming(id)
+            }
+            ACTION_BEDTIME -> {
+                val alarm = app.store.alarm(id) ?: return
+                val next = AlarmSchedule.next(alarm, ZonedDateTime.now()) ?: return
+                app.notifications.showBedtime(alarm, next)
+            }
         }
     }
 
@@ -71,6 +91,9 @@ class AlarmReceiver : BroadcastReceiver() {
         const val ACTION_STOPWATCH_LAP = "fr.librexperia.clock.STOPWATCH_LAP"
         const val ACTION_CANCEL_SNOOZE = "fr.librexperia.clock.CANCEL_SNOOZE"
         const val ACTION_WIDGET_REFRESH = "fr.librexperia.clock.WIDGET_REFRESH"
+        const val ACTION_UPCOMING = "fr.librexperia.clock.UPCOMING"
+        const val ACTION_SKIP_NEXT = "fr.librexperia.clock.SKIP_NEXT"
+        const val ACTION_BEDTIME = "fr.librexperia.clock.BEDTIME"
 
         fun intent(context: Context, action: String, id: Int = 0): Intent =
             Intent(context, AlarmReceiver::class.java).setAction(action).putExtra(EXTRA_ID, id)

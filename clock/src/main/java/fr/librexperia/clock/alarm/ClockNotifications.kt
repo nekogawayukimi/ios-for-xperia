@@ -98,6 +98,39 @@ class ClockNotifications(private val context: Context) {
 
     fun cancelSnoozed(id: Int) = nm.cancel(ID_SNOOZE + id)
 
+    /** « Alarme à venir » une heure avant, avec « Ignorer » pour ne pas être réveillé. */
+    fun showUpcoming(alarm: Alarm, at: java.time.ZonedDateTime) {
+        val n = NotificationCompat.Builder(context, CH_INFO)
+            .setSmallIcon(R.drawable.ic_stat_alarm)
+            .setColor(accent)
+            .setContentTitle("Alarme à venir")
+            .setContentText("${alarm.displayLabel} · ${TimeFormat.hm(at.hour, at.minute)}")
+            .setSilent(true)
+            .setTimeoutAfter((at.toInstant().toEpochMilli() - System.currentTimeMillis()).coerceAtLeast(1_000L))
+            .setContentIntent(MainActivity.pendingIntent(context, MainActivity.TAB_ALARMS, 35))
+            .addAction(0, if (alarm.repeating) "Ignorer cette fois" else "Ignorer", receiverIntent(AlarmReceiver.ACTION_SKIP_NEXT, alarm.id, 90_000 + alarm.id))
+            .build()
+        notify(ID_UPCOMING + alarm.id, n)
+    }
+
+    fun cancelUpcoming(id: Int) = nm.cancel(ID_UPCOMING + id)
+
+    /** Rappel de l'heure du coucher pour l'alarme Réveil. */
+    fun showBedtime(alarm: Alarm, wake: java.time.ZonedDateTime) {
+        val h = alarm.sleepGoalMinutes / 60
+        val m = alarm.sleepGoalMinutes % 60
+        val goal = if (m == 0) "$h h" else "$h h ${"%02d".format(m)}"
+        val n = NotificationCompat.Builder(context, CH_INFO)
+            .setSmallIcon(R.drawable.ic_stat_alarm)
+            .setColor(accent)
+            .setContentTitle("Heure du coucher")
+            .setContentText("Pour dormir $goal avant le réveil de ${TimeFormat.hm(wake.hour, wake.minute)}")
+            .setAutoCancel(true)
+            .setContentIntent(MainActivity.pendingIntent(context, MainActivity.TAB_ALARMS, 36))
+            .build()
+        notify(ID_BEDTIME + alarm.id, n)
+    }
+
     fun showMissed(r: Ringing) {
         val t = Instant.ofEpochMilli(r.startedAt).atZone(ZoneId.systemDefault())
         val n = NotificationCompat.Builder(context, CH_INFO)
@@ -193,5 +226,7 @@ class ClockNotifications(private val context: Context) {
         const val ID_SNOOZE = 1_000_000
         const val ID_MISSED = 2_000_000
         const val ID_TIMER = 3_000_000
+        const val ID_UPCOMING = 4_000_000
+        const val ID_BEDTIME = 5_000_000
     }
 }

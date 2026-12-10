@@ -15,6 +15,8 @@ data class ClockPrefs(
     val ringMinutes: Int = 15,
     val defaultSound: String? = null,
     val crescendo: Boolean = true,
+    /** Notification « Alarme à venir » une heure avant, avec « Ignorer ». */
+    val upcomingNotice: Boolean = true,
 )
 
 /** Ce qui sonne en ce moment (alarme ou minuteur), affiché par l'écran de sonnerie. */
@@ -128,6 +130,7 @@ class ClockStore(context: Context) {
             .putInt("ring_minutes", p.ringMinutes)
             .putString("default_sound", p.defaultSound)
             .putBoolean("crescendo", p.crescendo)
+            .putBoolean("upcoming", p.upcomingNotice)
             .apply()
     }
 
@@ -152,6 +155,9 @@ class ClockStore(context: Context) {
             sound = o.optNullableString("sound"),
             isWake = o.optBoolean("wake", false),
             snoozedUntil = if (o.has("snoozedUntil")) o.getLong("snoozedUntil") else null,
+            skipUntil = if (o.has("skipUntil")) o.getLong("skipUntil") else null,
+            bedtimeReminder = o.optBoolean("bedtime", false),
+            sleepGoalMinutes = o.optInt("sleepGoal", 8 * 60),
         )
     } ?: emptyList()
 
@@ -194,6 +200,7 @@ class ClockStore(context: Context) {
         ringMinutes = prefs.getInt("ring_minutes", 15),
         defaultSound = prefs.getString("default_sound", null),
         crescendo = prefs.getBoolean("crescendo", true),
+        upcomingNotice = prefs.getBoolean("upcoming", true),
     )
 
     companion object {
@@ -211,7 +218,11 @@ private fun Alarm.toJson() = JSONObject()
     .put("id", id).put("hour", hour).put("minute", minute).put("days", days)
     .put("label", label).put("enabled", enabled).put("snooze", snooze).put("vibrate", vibrate)
     .put("sound", sound ?: JSONObject.NULL).put("wake", isWake)
-    .apply { snoozedUntil?.let { put("snoozedUntil", it) } }
+    .put("bedtime", bedtimeReminder).put("sleepGoal", sleepGoalMinutes)
+    .apply {
+        snoozedUntil?.let { put("snoozedUntil", it) }
+        skipUntil?.let { put("skipUntil", it) }
+    }
 
 private fun ClockTimer.toJson() = JSONObject()
     .put("id", id).put("duration", durationMs).put("label", label).put("remaining", remainingMs)

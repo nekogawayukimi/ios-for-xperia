@@ -2,6 +2,7 @@ package fr.librexperia.clock.ui
 
 import androidx.activity.compose.BackHandler
 import androidx.compose.animation.AnimatedVisibility
+import androidx.compose.animation.ExperimentalAnimationApi
 import androidx.compose.animation.core.tween
 import androidx.compose.animation.fadeIn
 import androidx.compose.animation.fadeOut
@@ -21,10 +22,25 @@ import androidx.compose.foundation.layout.WindowInsets
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
+import androidx.compose.foundation.layout.defaultMinSize
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.statusBars
 import androidx.compose.foundation.layout.windowInsetsPadding
+import androidx.compose.foundation.layout.asPaddingValues
+import androidx.compose.foundation.layout.imePadding
+import androidx.compose.foundation.layout.navigationBars
+import androidx.compose.animation.core.Animatable
+import androidx.compose.animation.core.spring
+import androidx.compose.foundation.gestures.detectHorizontalDragGestures
+import androidx.compose.runtime.mutableFloatStateOf
+import androidx.compose.runtime.rememberCoroutineScope
+import androidx.compose.runtime.setValue
+import androidx.compose.ui.input.pointer.pointerInput
+import androidx.compose.ui.layout.onSizeChanged
+import kotlinx.coroutines.launch
+import androidx.compose.runtime.getValue
+import androidx.compose.runtime.rememberUpdatedState
 import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material3.Icon
@@ -113,17 +129,19 @@ fun TextAction(text: String, onClick: () -> Unit, enabled: Boolean = true, bold:
         text,
         style = if (bold) Libre.type.headline else Libre.type.body.copy(fontSize = 17.sp),
         color = if (enabled) color else Libre.colors.textTertiary,
+        textAlign = TextAlign.Center,
         modifier = Modifier
+            .defaultMinSize(minWidth = 44.dp, minHeight = 44.dp)
             .clip(RoundedCornerShape(10.dp))
             .clickable(enabled = enabled, role = Role.Button, onClick = onClick)
-            .padding(horizontal = 10.dp, vertical = 8.dp),
+            .padding(horizontal = 10.dp, vertical = 11.dp),
     )
 }
 
 @Composable
 fun IconAction(icon: ImageVector, description: String, onClick: () -> Unit) {
     Box(
-        Modifier.size(40.dp).clip(CircleShape).clickable(role = Role.Button, onClick = onClick),
+        Modifier.size(44.dp).clip(CircleShape).clickable(role = Role.Button, onClick = onClick),
         contentAlignment = Alignment.Center,
     ) {
         Icon(icon, contentDescription = description, tint = ClockAccent, modifier = Modifier.size(24.dp))
@@ -160,11 +178,11 @@ fun RoundButton(
 
 /** Couleurs des boutons ronds (fond translucide, texte vif). */
 object RoundColors {
-    val greenBg = Color(0xFF0E3A1E)
-    val green = Color(0xFF34C77B)
-    val redBg = Color(0xFF3F1311)
-    val red = Color(0xFFFF5A55)
-    val orangeBg = Color(0xFF3F2808)
+    val greenBg @Composable get() = if (Libre.colors.isDark) Color(0xFF0E3A1E) else Color(0xFFD5F3E1)
+    val green @Composable get() = if (Libre.colors.isDark) Color(0xFF34C77B) else Color(0xFF15803D)
+    val redBg @Composable get() = if (Libre.colors.isDark) Color(0xFF3F1311) else Color(0xFFFBDADA)
+    val red @Composable get() = if (Libre.colors.isDark) Color(0xFFFF5A55) else Color(0xFFC62828)
+    val orangeBg @Composable get() = if (Libre.colors.isDark) Color(0xFF3F2808) else Color(0xFFFDE7CF)
     val grayBg @Composable get() = if (Libre.colors.isDark) Color(0xFF333338) else Color(0xFFDADBE0)
     val gray @Composable get() = Libre.colors.textPrimary
 }
@@ -172,41 +190,108 @@ object RoundColors {
 /** Pastille rouge « – » du mode Modifier. */
 @Composable
 fun DeleteBadge(onClick: () -> Unit) {
+    // Pastille de 24 dp, zone tactile de 44 dp.
     Box(
-        Modifier.size(24.dp).clip(CircleShape).background(Libre.colors.red).clickable(role = Role.Button, onClick = onClick),
+        Modifier.size(44.dp).clip(CircleShape).clickable(role = Role.Button, onClick = onClick),
         contentAlignment = Alignment.Center,
     ) {
-        Icon(LibreIcons.Minus, contentDescription = "Supprimer", tint = Color.White, modifier = Modifier.size(14.dp))
+        Box(Modifier.size(24.dp).clip(CircleShape).background(Libre.colors.red), contentAlignment = Alignment.Center) {
+            Icon(LibreIcons.Minus, contentDescription = "Supprimer", tint = Color.White, modifier = Modifier.size(14.dp))
+        }
     }
 }
 
-/** Feuille qui monte du bas et couvre presque tout l'écran (création, réglages…). */
+/**
+ * Ligne qu'on balaie vers la gauche pour la supprimer (fond rouge « Supprimer »).
+ * Geste maison : le SwipeToDismissBox de Material peut se déclencher tout seul quand
+ * la ligne apparaît (ancres à zéro), ce qui supprimait l'élément juste créé.
+ */
 @Composable
-fun SheetPage(visible: Boolean, onDismiss: () -> Unit, content: @Composable ColumnScope.() -> Unit) {
-    AnimatedVisibility(visible, enter = fadeIn(tween(200)), exit = fadeOut(tween(200))) {
+fun SwipeToDelete(key: Any, enabled: Boolean = true, onDelete: () -> Unit, content: @Composable () -> Unit) {
+    val onDel by rememberUpdatedState(onDelete)
+    val offset = remember(key) { Animatable(0f) }
+    val scope = rememberCoroutineScope()
+    var width by remember(key) { mutableFloatStateOf(0f) }
+    Box(
+        Modifier
+            .fillMaxWidth()
+            .onSizeChanged { width = it.width.toFloat() }
+            .pointerInput(key, enabled) {
+                if (!enabled) return@pointerInput
+                detectHorizontalDragGestures(
+                    onDragEnd = {
+                        scope.launch {
+                            if (width > 0f && offset.value < -width * 0.4f) {
+                                offset.animateTo(-width, tween(180))
+                                onDel()
+                            } else {
+                                offset.animateTo(0f, spring(dampingRatio = 0.8f, stiffness = 500f))
+                            }
+                        }
+                    },
+                    onDragCancel = { scope.launch { offset.animateTo(0f) } },
+                ) { change, drag ->
+                    change.consume()
+                    scope.launch { offset.snapTo((offset.value + drag).coerceIn(-width, 0f)) }
+                }
+            },
+    ) {
+        if (offset.value < 0f) {
+            Box(
+                Modifier.matchParentSize().background(Libre.colors.red).padding(end = 24.dp),
+                contentAlignment = Alignment.CenterEnd,
+            ) {
+                Text("Supprimer", style = Libre.type.bodyStrong, color = Color.White)
+            }
+        }
         Box(
             Modifier
-                .fillMaxSize()
-                .background(Color.Black.copy(alpha = 0.5f))
-                .clickable(interactionSource = null, indication = null, onClick = onDismiss),
-        )
+                .fillMaxWidth()
+                .graphicsLayer { translationX = offset.value }
+                .background(Libre.colors.background),
+        ) { content() }
     }
-    AnimatedVisibility(
-        visible,
-        enter = slideInVertically(tween(320)) { it },
-        exit = slideOutVertically(tween(260)) { it },
-    ) {
+}
+
+/** Marge basse des listes : barre d'onglets flottante + barre de navigation du système. */
+@Composable
+fun tabBarClearance(): Dp =
+    TabBarHeight + WindowInsets.navigationBars.asPaddingValues().calculateBottomPadding()
+
+private val TabBarHeight = 92.dp
+
+/** Feuille qui monte du bas et couvre presque tout l'écran (création, réglages…). */
+@OptIn(ExperimentalAnimationApi::class)
+@Composable
+fun SheetPage(visible: Boolean, onDismiss: () -> Unit, content: @Composable ColumnScope.() -> Unit) {
+    // Voile et feuille dans un même conteneur : la feuille est toujours au-dessus du voile
+    // pour l'affichage comme pour les touches.
+    AnimatedVisibility(visible, enter = fadeIn(tween(200)), exit = fadeOut(tween(260))) {
         BackHandler(onBack = onDismiss)
-        Column(
-            Modifier
-                .fillMaxSize()
-                .windowInsetsPadding(WindowInsets.statusBars)
-                .padding(top = 10.dp)
-                .clip(RoundedCornerShape(topStart = 14.dp, topEnd = 14.dp))
-                .background(if (Libre.colors.isDark) Color(0xFF151518) else Libre.colors.background)
-                .clickable(interactionSource = null, indication = null) {},
-            content = content,
-        )
+        Box(Modifier.fillMaxSize()) {
+            // Le voile bloque les touches vers l'écran du dessous mais ne ferme pas la feuille
+            // (comme sur iOS, on ferme par « Annuler » ou le geste retour).
+            Box(
+                Modifier
+                    .fillMaxSize()
+                    .background(Color.Black.copy(alpha = 0.5f))
+                    .pointerInput(Unit) { awaitPointerEventScope { while (true) awaitPointerEvent().changes.forEach { it.consume() } } },
+            )
+            Column(
+                Modifier
+                    .animateEnterExit(
+                        enter = slideInVertically(tween(320)) { it },
+                        exit = slideOutVertically(tween(260)) { it },
+                    )
+                    .fillMaxSize()
+                    .windowInsetsPadding(WindowInsets.statusBars)
+                    .imePadding()
+                    .padding(top = 10.dp)
+                    .clip(RoundedCornerShape(topStart = 14.dp, topEnd = 14.dp))
+                    .background(if (Libre.colors.isDark) Color(0xFF151518) else Libre.colors.background),
+                content = content,
+            )
+        }
     }
 }
 

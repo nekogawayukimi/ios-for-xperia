@@ -80,7 +80,7 @@ fun AlarmsTab(newAlarmRequest: Boolean, onNewAlarmHandled: () -> Unit) {
     }
 
     Box(Modifier.fillMaxSize()) {
-        LazyColumn(Modifier.fillMaxSize(), contentPadding = PaddingValues(bottom = TabBarClearance)) {
+        LazyColumn(Modifier.fillMaxSize(), contentPadding = PaddingValues(bottom = tabBarClearance())) {
             item {
                 ClockHeader(
                     title = "Alarmes",
@@ -111,13 +111,17 @@ fun AlarmsTab(newAlarmRequest: Boolean, onNewAlarmHandled: () -> Unit) {
                     }
                     Divider(20.dp)
                 } else {
-                    AlarmRow(wake, now, editing, onClick = { editor = EditRequest(wake, false) })
+                    SwipeToDelete(wake.id, enabled = !editing, onDelete = { app.deleteAlarm(wake.id) }) {
+                        AlarmRow(wake, now, editing, onClick = { editor = EditRequest(wake, false) })
+                    }
                 }
                 }
             }
             if (others.isNotEmpty()) item { SectionTitle(icon = null, text = "Autres") }
             items(others, key = { it.id }) { a ->
-                AlarmRow(a, now, editing, onClick = { editor = EditRequest(a, false) })
+                SwipeToDelete(a.id, enabled = !editing, onDelete = { app.deleteAlarm(a.id) }) {
+                    AlarmRow(a, now, editing, onClick = { editor = EditRequest(a, false) })
+                }
             }
             if (alarms.isEmpty()) item { EmptyText("Aucune alarme") }
         }
@@ -179,7 +183,7 @@ private fun AlarmRow(alarm: Alarm, now: Long, editing: Boolean, onClick: () -> U
             AnimatedVisibility(editing) {
                 Row {
                     DeleteBadge { app.deleteAlarm(alarm.id) }
-                    Spacer(Modifier.width(14.dp))
+                    Spacer(Modifier.width(4.dp))
                 }
             }
             Column(Modifier.weight(1f)) {
@@ -187,7 +191,10 @@ private fun AlarmRow(alarm: Alarm, now: Long, editing: Boolean, onClick: () -> U
                 val sub = buildString {
                     append(alarm.displayLabel)
                     if (alarm.repeating) append(", ").append(AlarmSchedule.repeatText(alarm.days).lowercase())
-                    if (alarm.enabled && next != null && alarm.snoozedUntil != null) {
+                    val skipped = AlarmSchedule.skipped(alarm, zNow)
+                    if (skipped != null) {
+                        append(" · ignorée ").append(AlarmSchedule.dayText(zNow, skipped).lowercase())
+                    } else if (alarm.enabled && next != null && alarm.snoozedUntil != null) {
                         append(" · répétition à ").append(TimeFormat.hm(next.hour, next.minute))
                     } else if (alarm.enabled && next != null && !alarm.repeating) {
                         append(" · ").append(AlarmSchedule.dayText(zNow, next).lowercase())

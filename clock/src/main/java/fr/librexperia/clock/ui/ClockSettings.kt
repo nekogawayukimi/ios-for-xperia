@@ -3,6 +3,7 @@ package fr.librexperia.clock.ui
 import android.annotation.SuppressLint
 import android.content.Intent
 import android.net.Uri
+import android.media.AudioManager
 import android.os.Build
 import android.os.PowerManager
 import android.provider.Settings
@@ -19,6 +20,7 @@ import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.collectAsState
 import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableFloatStateOf
 import androidx.compose.runtime.mutableIntStateOf
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.rememberCoroutineScope
@@ -31,6 +33,9 @@ import fr.librexperia.clock.BuildConfig
 import fr.librexperia.clock.ClockApp
 import fr.librexperia.design.CellGroup
 import fr.librexperia.design.CellRow
+import fr.librexperia.design.GlassSlider
+import fr.librexperia.design.LibreIcons
+import kotlin.math.roundToInt
 import fr.librexperia.design.Libre
 import fr.librexperia.design.LibreSwitch
 import fr.librexperia.design.SectionHeader
@@ -86,6 +91,46 @@ fun ClockSettings(onClose: () -> Unit) {
                 showDivider = false,
             )
         }
+        SectionHeader("Volume des alarmes")
+        val audio = remember { context.getSystemService(AudioManager::class.java) }
+        val maxVol = remember { audio.getStreamMaxVolume(AudioManager.STREAM_ALARM).coerceAtLeast(1) }
+        var volume by remember(tick) { mutableFloatStateOf(audio.getStreamVolume(AudioManager.STREAM_ALARM) / maxVol.toFloat()) }
+        GlassSlider(
+            value = volume,
+            onValueChange = { v ->
+                volume = v
+                runCatching { audio.setStreamVolume(AudioManager.STREAM_ALARM, (v * maxVol).roundToInt(), AudioManager.FLAG_PLAY_SOUND) }
+            },
+            modifier = Modifier.padding(horizontal = 16.dp).fillMaxWidth().height(44.dp),
+            icon = LibreIcons.Volume,
+            trackColor = Libre.colors.fill,
+            fillColor = ClockAccent,
+            iconTint = Libre.colors.textPrimary,
+            cornerRadius = 14.dp,
+        )
+        Text(
+            "Une alarme à volume nul est jouée à mi-volume pour ne jamais rester muette.",
+            style = Libre.type.footnote,
+            color = Libre.colors.textSecondary,
+            modifier = Modifier.padding(start = 32.dp, end = 32.dp, top = 6.dp),
+        )
+
+        SectionHeader("Avant l'alarme")
+        CellGroup {
+            CellRow(
+                title = "Alarme à venir",
+                subtitle = "Notification une heure avant, avec « Ignorer »",
+                trailing = {
+                    LibreSwitch(prefs.upcomingNotice, { v ->
+                        app.store.updatePrefs { it.copy(upcomingNotice = v) }
+                        if (!v) app.store.alarms.value.forEach { a -> app.notifications.cancelUpcoming(a.id) }
+                        app.rescheduleAll()
+                    })
+                },
+                showDivider = false,
+            )
+        }
+
         SectionHeader("Durée de répétition")
         SegmentedControl(
             SNOOZE_CHOICES.map { "$it min" },

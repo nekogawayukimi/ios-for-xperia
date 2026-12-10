@@ -116,4 +116,23 @@ class ModelsTest {
         assertEquals("+5 h 30", TimeFormat.offset(19_800))
         assertEquals("−6 h", TimeFormat.offset(-21_600))
     }
+
+    @Test fun skipNextJumpsOneOccurrence() {
+        val a = Alarm(1, 9, 0, days = Alarm.EVERY_DAY)
+        val first = AlarmSchedule.scheduled(a, wed8)!!
+        val skipped = a.copy(skipUntil = first.toInstant().toEpochMilli())
+        val next = AlarmSchedule.next(skipped, wed8)!!
+        assertEquals(11, next.dayOfMonth)
+        assertEquals(first, AlarmSchedule.skipped(skipped, wed8))
+        // Après la sonnerie ignorée, plus rien n'est sauté.
+        assertNull(AlarmSchedule.skipped(skipped, first.plusMinutes(1)))
+    }
+
+    @Test fun bedtimeIsGoalBeforeWake() {
+        val a = Alarm(1, 7, 0, days = Alarm.EVERY_DAY, isWake = true, bedtimeReminder = true, sleepGoalMinutes = 8 * 60)
+        val bed = AlarmSchedule.bedtime(a, wed8)!!
+        assertEquals(10, bed.dayOfMonth)
+        assertEquals(23, bed.hour)
+        assertNull(AlarmSchedule.bedtime(a.copy(bedtimeReminder = false), wed8))
+    }
 }

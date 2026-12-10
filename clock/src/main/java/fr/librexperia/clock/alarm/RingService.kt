@@ -6,6 +6,7 @@ import android.content.Context
 import android.content.Intent
 import android.content.pm.ServiceInfo
 import android.media.AudioAttributes
+import android.media.AudioManager
 import android.media.MediaPlayer
 import android.media.RingtoneManager
 import android.net.Uri
@@ -40,6 +41,8 @@ class RingService : Service() {
     private var timerDurationMs = 0L
     private var timerLabel = ""
     private var timerSound: String? = null
+    /** Volume d'alarme d'origine, si on a dû le remonter parce qu'il était à zéro. */
+    private var restoreAlarmVolume: Int? = null
 
     private val app get() = application as ClockApp
 
@@ -93,7 +96,10 @@ class RingService : Service() {
             setReferenceCounted(false)
             acquire((prefs.ringMinutes + 1) * 60_000L)
         }
-        if (sound != Alarm.SILENT) play(sound, prefs.crescendo)
+        if (sound != Alarm.SILENT) {
+            ensureAudible()
+            play(sound, prefs.crescendo)
+        }
         if (vibrate) vibrate()
         handler.postDelayed({
             current?.let { if (it.kind == Ringing.Kind.Alarm) app.notifications.showMissed(it) }
@@ -129,6 +135,17 @@ class RingService : Service() {
                 return
             }
             mp.release()
+        }
+    }
+
+    /** Une alarme coupée par erreur ne doit pas rester muette : volume remonté à 50 % le temps de sonner. */
+    private fun ensureAudible() {
+        val audio = getSystemService(AudioManager::class.java)
+        runCatching {
+            if (audio.getStreamVolume(AudioManager.STREAM_ALARM) == 0) {
+                restoreAlarmVolume = 0
+                audio.setStreamVolume(AudioManager.STREAM_ALARM, (audio.getStreamMaxVolume(AudioManager.STREAM_ALARM) + 1) / 2, 0)
+            }
         }
     }
 
@@ -169,7 +186,7 @@ class RingService : Service() {
         val until = System.currentTimeMillis() + app.store.clockPrefs.value.snoozeMinutes * 60_000L
         val snoozed = alarm.copy(enabled = true, snoozedUntil = until)
         app.store.updateAlarms { list -> list.map { if (it.id == alarm.id) snoozed else it } }
-        app.scheduler.schedule(snoozed)
+        app.scheduler.schedule(snoozed, app.store.clockPrefs.value.upcomingNotice)
         app.notifications.showSnoozed(snoozed, until)
         Widgets.updateAll(this)
     }
@@ -180,6 +197,10 @@ class RingService : Service() {
         player = null
         vibrator?.cancel()
         vibrator = null
+        restoreAlarmVolume?.let { v ->
+            runCatching { getSystemService(AudioManager::class.java).setStreamVolume(AudioManager.STREAM_ALARM, v, 0) }
+        }
+        restoreAlarmVolume = null
     }
 
     private fun stopRinging() {

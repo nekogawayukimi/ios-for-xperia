@@ -232,5 +232,3 @@ private fun ClockTabBar(selected: Int, onSelect: (Int) -> Unit, modifier: Modifi
     }
 }
 
-/** Hauteur à laisser libre en bas des listes pour ne pas passer sous la barre d'onglets. */
-val TabBarClearance = 96.dp
