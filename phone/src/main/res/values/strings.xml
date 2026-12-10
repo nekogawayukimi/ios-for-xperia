@@ -2,5 +2,7 @@
 <resources>
     <string name="app_name">Téléphone</string>
     <string name="incall_label">Appel</string>
+    <string name="shortcut_settings">Réglages</string>
+    <string name="shortcut_keypad">Clavier</string>
     <string name="screening_label">Filtrage des appels</string>
 </resources>

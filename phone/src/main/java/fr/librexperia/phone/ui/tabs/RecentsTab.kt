@@ -72,9 +72,7 @@ fun RecentsTab(refreshTick: Int, nav: Nav, onMissedCount: (Int) -> Unit) {
 
     Column(Modifier.fillMaxSize()) {
         TabTitle("Récents", nav, leading = {
-            Box(Modifier.fillMaxWidth(), contentAlignment = Alignment.Center) {
-                SegmentedControl(listOf("Tous", "Manqués"), filter, { filter = it }, Modifier.width(220.dp))
-            }
+            SegmentedControl(listOf("Tous", "Manqués"), filter, { filter = it }, Modifier.width(200.dp))
         })
         when {
             !app.callLog.canRead() -> EmptyState("Accès au journal d'appels", "Définissez Téléphone comme app d'appel par défaut pour voir vos appels récents.")
@@ -83,7 +81,7 @@ fun RecentsTab(refreshTick: Int, nav: Nav, onMissedCount: (Int) -> Unit) {
             else -> LazyColumn(contentPadding = PaddingValues(bottom = TabBarClearance)) {
                 items(shown, key = { it.first.id }) { g ->
                     val match = contacts[PhoneNumbers.normalize(g.first.number)]
-                    Box(Modifier.padding(horizontal = 16.dp).clip(RoundedCornerShape(16.dp))) {
+                    Box {
                         SwipeToDelete(onDelete = {
                             scope.launch {
                                 app.callLog.delete(g.entries.map { it.id })
@@ -128,7 +126,7 @@ private fun RecentRow(g: RecentGroup, match: ContactMatch?, onClick: () -> Unit,
             .fillMaxWidth()
             .heightIn(min = 60.dp)
             .clickable(onClick = onClick)
-            .padding(start = 12.dp, end = 4.dp, top = 8.dp, bottom = 8.dp),
+            .padding(start = 16.dp, end = 8.dp, top = 8.dp, bottom = 8.dp),
         verticalAlignment = Alignment.CenterVertically,
         horizontalArrangement = Arrangement.spacedBy(12.dp),
     ) {

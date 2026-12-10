@@ -1,0 +1,25 @@
+<?xml version="1.0" encoding="utf-8"?>
+<shortcuts xmlns:android="http://schemas.android.com/apk/res/android">
+    <shortcut
+        android:shortcutId="settings"
+        android:enabled="true"
+        android:icon="@drawable/ic_stat_call"
+        android:shortcutShortLabel="@string/shortcut_settings"
+        android:shortcutLongLabel="@string/shortcut_settings">
+        <intent
+            android:action="fr.librexperia.phone.SETTINGS"
+            android:targetPackage="fr.librexperia.phone"
+            android:targetClass="fr.librexperia.phone.MainActivity" />
+    </shortcut>
+    <shortcut
+        android:shortcutId="keypad"
+        android:enabled="true"
+        android:icon="@drawable/ic_stat_call"
+        android:shortcutShortLabel="@string/shortcut_keypad"
+        android:shortcutLongLabel="@string/shortcut_keypad">
+        <intent
+            android:action="android.intent.action.DIAL"
+            android:targetPackage="fr.librexperia.phone"
+            android:targetClass="fr.librexperia.phone.MainActivity" />
+    </shortcut>
+</shortcuts>

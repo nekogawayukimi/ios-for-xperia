@@ -89,7 +89,7 @@ fun KeypadTab(
         horizontalAlignment = Alignment.CenterHorizontally,
     ) {
         Row(Modifier.fillMaxWidth().padding(horizontal = 16.dp, vertical = 4.dp), horizontalArrangement = Arrangement.End) {
-            fr.librexperia.phone.ui.SmallRoundIcon(PhoneIcons.Gear, "Réglages", { nav.push(fr.librexperia.phone.ui.Route.Settings) })
+            SettingsButton(nav)
         }
         if (addCallMode) {
             Text("Ajouter un appel", color = Libre.colors.green, style = Libre.type.bodyStrong)
