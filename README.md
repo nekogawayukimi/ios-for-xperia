@@ -1,4 +1,4 @@
-# Verre
+# Libre Xperia
 
 Launcher et apps Android au style visuel inspiré d'iOS 27, en mode sombre par défaut,
 pour le **Sony Xperia 10 IV (XQ-CC54)** sous Android 14. Aucun asset, pictogramme,
@@ -11,17 +11,17 @@ Références : cahier des charges et maquettes du projet (artifacts claude.ai).
 
 | Module | APK | Rôle Android | État |
 | --- | --- | --- | --- |
-| `:core:design` | – | Système visuel « Verre » : couleurs, typographie Inter, verre, icônes au trait, ressorts | ✅ |
+| `:core:design` | – | Système visuel « Libre Xperia » : couleurs, typographie Inter, verre, icônes au trait, ressorts | ✅ |
 | `:core:data` | – | Réglages partagés (thème), évaluateur de calculs | ✅ |
-| `:launcher` | `verre-launcher` | Accueil (rôle HOME) + couche d'écran de verrouillage | ✅ v0.1 |
-| `:phone` | `verre-phone` | App d'appel par défaut (rôle DIALER) | à venir |
-| `:contacts` | `verre-contacts` | Contacts | à venir |
-| `:messages` | `verre-messages` | App SMS par défaut (rôle SMS) | à venir |
-| `:weather` | `verre-weather` | Météo (Open-Meteo) + widgets | à venir |
-| `:calculator` | `verre-calculator` | Calculatrice | à venir |
-| `:clock` | `verre-clock` | Horloge, alarmes, chrono, minuteurs + widgets | à venir |
-| `:calendar` | `verre-calendar` | Agenda + widgets | à venir |
-| `:files` | `verre-files` | Fichiers | à venir |
+| `:launcher` | `libre-xperia-launcher` | Accueil (rôle HOME) + couche d'écran de verrouillage | ✅ v0.1 |
+| `:phone` | `libre-xperia-phone` | App d'appel par défaut (rôle DIALER) | à venir |
+| `:contacts` | `libre-xperia-contacts` | Contacts | à venir |
+| `:messages` | `libre-xperia-messages` | App SMS par défaut (rôle SMS) | à venir |
+| `:weather` | `libre-xperia-weather` | Météo (Open-Meteo) + widgets | à venir |
+| `:calculator` | `libre-xperia-calculator` | Calculatrice | à venir |
+| `:clock` | `libre-xperia-clock` | Horloge, alarmes, chrono, minuteurs + widgets | à venir |
+| `:calendar` | `libre-xperia-calendar` | Agenda + widgets | à venir |
+| `:files` | `libre-xperia-files` | Fichiers | à venir |
 
 Pile : Kotlin 2.2, Jetpack Compose, minSdk 31, targetSdk/compileSdk 36, arm64.
 
@@ -53,7 +53,7 @@ Pile : Kotlin 2.2, Jetpack Compose, minSdk 31, targetSdk/compileSdk 36, arm64.
 
 Chaque push lance le workflow **Construire les APK** (onglet *Actions*) :
 
-1. Ouvrir la dernière exécution réussie et télécharger l'artefact `verre-apk-N`
+1. Ouvrir la dernière exécution réussie et télécharger l'artefact `libre-xperia-apk-N`
    (un zip contenant un APK par app).
 2. Sur la branche `main`, les APK sont aussi publiés dans une version
    (onglet *Releases*, `build-N`), téléchargeable directement depuis le téléphone.
@@ -62,11 +62,11 @@ Chaque push lance le workflow **Construire les APK** (onglet *Actions*) :
 
 1. Copier l'APK sur le téléphone (ou le télécharger depuis *Releases*).
 2. L'ouvrir avec le gestionnaire de fichiers et autoriser « Installer des applis
-   inconnues » pour ce gestionnaire. Ou : `adb install -r verre-launcher-*.apk`.
+   inconnues » pour ce gestionnaire. Ou : `adb install -r libre-xperia-launcher-*.apk`.
 3. Au premier lancement, l'assistant guide les accès :
    - écran d'accueil par défaut ;
    - **paramètres restreints** (Android 13+, APK installé hors store) :
-     Réglages › Applis › Verre › ⋮ › *Autoriser les paramètres restreints*,
+     Réglages › Applis › Libre Xperia › ⋮ › *Autoriser les paramètres restreints*,
      sans quoi l'accès aux notifications reste grisé ;
    - accès aux notifications ;
    - écran de verrouillage (option) : affichage par-dessus les autres apps.
@@ -79,11 +79,11 @@ croissant), sans perdre la disposition.
 ## Signature
 
 - Par défaut, les APK sont signés avec la clé de **développement** publique du dépôt
-  (`keystore/verre-dev.jks`, mot de passe `verre-dev-public`) : pratique pour les
+  (`keystore/libre-xperia-dev.jks`, mot de passe `libre-xperia-dev-public`) : pratique pour les
   essais, mais n'importe qui peut signer avec. Ne pas l'utiliser pour une diffusion.
 - Pour une clé de release privée, ajouter dans les secrets GitHub du dépôt :
-  `VERRE_KEYSTORE_BASE64` (fichier .jks encodé en base64), `VERRE_KEYSTORE_PASSWORD`,
-  `VERRE_KEY_ALIAS`, `VERRE_KEY_PASSWORD`. Attention : passer d'une clé à l'autre
+  `LIBRE_XPERIA_KEYSTORE_BASE64` (fichier .jks encodé en base64), `LIBRE_XPERIA_KEYSTORE_PASSWORD`,
+  `LIBRE_XPERIA_KEY_ALIAS`, `LIBRE_XPERIA_KEY_PASSWORD`. Attention : passer d'une clé à l'autre
   oblige à désinstaller les apps une fois.
 
 ## Construire en local
@@ -97,7 +97,7 @@ JDK 17+ et SDK Android (plateforme 36) requis.
 ## Limites connues (Android 14, sans root)
 
 - L'écran Récents, la barre d'état et le volet système restent ceux de Sony.
-- L'animation exacte d'ouverture d'app est réservée au launcher système ; Verre
+- L'animation exacte d'ouverture d'app est réservée au launcher système ; Libre Xperia
   utilise une ouverture depuis les bornes de l'icône, très proche.
 - Wi-Fi, données et mode avion ouvrent les panneaux Android (une app ne peut pas
   les changer elle-même).

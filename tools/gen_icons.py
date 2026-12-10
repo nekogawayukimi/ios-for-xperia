@@ -1,5 +1,5 @@
 #!/usr/bin/env python3
-"""Génère les icônes adaptatives originales des apps Verre (fond dégradé + pictogramme au trait)."""
+"""Génère les icônes adaptatives originales des apps Libre Xperia (fond dégradé + pictogramme au trait)."""
 import os
 
 def circle(cx, cy, r):

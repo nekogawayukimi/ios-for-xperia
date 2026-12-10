@@ -13,7 +13,7 @@ dependencyResolutionManagement {
     }
 }
 
-rootProject.name = "verre"
+rootProject.name = "libre-xperia"
 
 include(":core:design")
 include(":core:data")

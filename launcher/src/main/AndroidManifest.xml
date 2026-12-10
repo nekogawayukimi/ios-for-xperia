@@ -37,12 +37,12 @@
     </queries>
 
     <application
-        android:name=".VerreLauncherApp"
+        android:name=".LibreLauncherApp"
         android:allowBackup="true"
         android:icon="@mipmap/ic_launcher"
         android:label="@string/app_name"
         android:supportsRtl="true"
-        android:theme="@style/Theme.Verre.Launcher"
+        android:theme="@style/Theme.Libre.Launcher"
         android:enableOnBackInvokedCallback="true">
 
         <activity
@@ -72,7 +72,7 @@
             android:name=".settings.SettingsActivity"
             android:exported="true"
             android:label="@string/settings_title"
-            android:taskAffinity="fr.verre.launcher.settings">
+            android:taskAffinity="fr.librexperia.launcher.settings">
             <intent-filter>
                 <action android:name="android.intent.action.APPLICATION_PREFERENCES" />
                 <category android:name="android.intent.category.DEFAULT" />
@@ -87,8 +87,8 @@
             android:noHistory="false"
             android:showWhenLocked="true"
             android:screenOrientation="portrait"
-            android:taskAffinity="fr.verre.launcher.lock"
-            android:theme="@style/Theme.Verre.Lock"
+            android:taskAffinity="fr.librexperia.launcher.lock"
+            android:theme="@style/Theme.Libre.Lock"
             tools:ignore="DiscouragedApi,LockedOrientationActivity" />
 
         <service
@@ -101,7 +101,7 @@
         </service>
 
         <service
-            android:name=".notifications.VerreNotificationListener"
+            android:name=".notifications.LibreNotificationListener"
             android:exported="true"
             android:label="@string/app_name"
             android:permission="android.permission.BIND_NOTIFICATION_LISTENER_SERVICE">

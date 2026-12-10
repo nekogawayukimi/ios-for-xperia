@@ -5,7 +5,7 @@ plugins {
 }
 
 android {
-    namespace = "fr.verre.design"
+    namespace = "fr.librexperia.design"
     buildFeatures { compose = true }
 }
 

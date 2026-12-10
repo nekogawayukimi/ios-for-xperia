@@ -4,7 +4,7 @@ plugins {
 }
 
 android {
-    namespace = "fr.verre.data"
+    namespace = "fr.librexperia.data"
 }
 
 dependencies {

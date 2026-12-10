@@ -1,6 +1,6 @@
 <?xml version="1.0" encoding="utf-8"?>
 <resources>
-    <style name="Theme.Verre.Launcher" parent="android:Theme.Material.NoActionBar">
+    <style name="Theme.Libre.Launcher" parent="android:Theme.Material.NoActionBar">
         <item name="android:windowBackground">@android:color/black</item>
         <item name="android:statusBarColor">@android:color/transparent</item>
         <item name="android:navigationBarColor">@android:color/transparent</item>
@@ -10,7 +10,7 @@
         <item name="android:enforceStatusBarContrast">false</item>
         <item name="android:windowShowWallpaper">false</item>
     </style>
-    <style name="Theme.Verre.Lock" parent="Theme.Verre.Launcher">
+    <style name="Theme.Libre.Lock" parent="Theme.Libre.Launcher">
         <item name="android:windowAnimationStyle">@null</item>
     </style>
 </resources>

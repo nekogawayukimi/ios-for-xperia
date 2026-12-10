@@ -5,9 +5,9 @@ plugins {
 }
 
 android {
-    namespace = "fr.verre.launcher"
+    namespace = "fr.librexperia.launcher"
     defaultConfig {
-        applicationId = "fr.verre.launcher"
+        applicationId = "fr.librexperia.launcher"
     }
 }
 
