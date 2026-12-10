@@ -285,8 +285,7 @@ fun SheetPage(visible: Boolean, onDismiss: () -> Unit, content: @Composable Colu
                 .imePadding()
                 .padding(top = 10.dp)
                 .clip(RoundedCornerShape(topStart = 14.dp, topEnd = 14.dp))
-                .background(if (Libre.colors.isDark) Color(0xFF151518) else Libre.colors.background)
-                .clickable(interactionSource = null, indication = null) {},
+                .background(if (Libre.colors.isDark) Color(0xFF151518) else Libre.colors.background),
             content = content,
         )
     }
