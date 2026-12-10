@@ -1,0 +1,8 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <string name="app_name">Messages</string>
+    <string name="channel_messages">Messages</string>
+    <string name="channel_messages_desc">Nouveaux SMS et MMS</string>
+    <string name="channel_status">Envois</string>
+    <string name="channel_status_desc">Échecs d\'envoi</string>
+</resources>
