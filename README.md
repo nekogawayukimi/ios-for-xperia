@@ -16,7 +16,7 @@ Références : cahier des charges et maquettes du projet (artifacts claude.ai).
 | `:launcher` | `libre-xperia-launcher` | Accueil (rôle HOME) + couche d'écran de verrouillage | ✅ v0.1 |
 | `:phone` | `libre-xperia-phone` | App d'appel par défaut (rôles DIALER et filtrage d'appels) | ✅ v0.1 |
 | `:contacts` | `libre-xperia-contacts` | Contacts | à venir |
-| `:messages` | `libre-xperia-messages` | App SMS par défaut (rôle SMS) | à venir |
+| `:messages` | `libre-xperia-messages` | App SMS/MMS par défaut (rôle SMS) | ✅ v0.1 |
 | `:weather` | `libre-xperia-weather` | Météo (Open-Meteo) + widgets | à venir |
 | `:calculator` | `libre-xperia-calculator` | Calculatrice | à venir |
 | `:clock` | `libre-xperia-clock` | Horloge, alarmes, chrono, minuteurs + widgets | ✅ v0.1 |
@@ -89,6 +89,23 @@ Pile : Kotlin 2.2, Jetpack Compose, minSdk 31, targetSdk/compileSdk 36, arm64.
 - Renvoi d'appel par SIM via les codes GSM (**21*, **67*, **61* avec délai, **62*, ##002#,
   vérification *#..#), double appel *43#, repli vers les réglages d'appel d'Android.
 - Sonnerie générale et sonneries par contact (jouées par Android), réponses par message.
+
+## Messages (v0.1)
+
+- App SMS et MMS par défaut (rôle SMS d'Android) : réception, envoi, accusés « Envoyé /
+  Distribué », nouvel essai en cas d'échec, double SIM (choix par conversation).
+- Liste : pastille bleue des non-lus, aperçu sur deux lignes, conversations épinglées,
+  filtres (connus, inconnus, non lus), recherche et « Nouveau message » flottants,
+  mode Modifier (tout lire, supprimer).
+- Conversation : bulles vertes à droite, grises à gauche, horodatage groupé, liens et
+  numéros cliquables, photos et vidéos, groupes MMS, copie du code de vérification.
+- MMS : codage et décodage des PDU dans l'app (`mms/Pdu.kt`), photos recompressées pour
+  tenir dans la limite de l'opérateur, téléchargement par le service MMS d'Android.
+- Notifications : réponse rapide, « Marquer comme lu », « Copier le code » ; réponse
+  par message à un appel refusé ; sauvegarde et restauration des SMS en JSON.
+- RCS : pas d'API pour les apps tierces sur Android 14. La couche d'envoi
+  (`transport/`) choisit entre RCS, SMS et MMS ; `RcsTransport` est l'emplacement
+  prévu pour brancher le RCS le jour où Android l'ouvrira.
 
 ## Agenda (v0.1)
 
