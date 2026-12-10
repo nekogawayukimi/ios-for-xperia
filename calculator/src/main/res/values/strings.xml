@@ -1,0 +1,7 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <string name="app_name">Calculatrice</string>
+    <string name="widget_label">Calculatrice</string>
+    <string name="widget_description">Dernier résultat et accès à un calcul rapide</string>
+    <string name="widget_empty">Touchez pour calculer</string>
+</resources>

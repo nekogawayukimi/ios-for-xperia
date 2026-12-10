@@ -1,5 +1,7 @@
 package fr.librexperia.launcher.lock
 
+import androidx.compose.ui.layout.onSizeChanged
+import androidx.compose.ui.input.nestedscroll.nestedScroll
 import android.app.AlarmManager
 import android.app.KeyguardManager
 import android.content.Intent
@@ -183,22 +185,55 @@ fun LockScreen(onUnlock: () -> Unit, onLaunch: (Intent) -> Unit) {
     var torch by remember { mutableStateOf(false) }
     val scope = rememberCoroutineScope()
     val lift = remember { Animatable(0f) }
+    var screenH by remember { mutableStateOf(2000f) }
+    fun release(velocity: Float) {
+        scope.launch {
+            if (lift.value < -screenH * 0.18f || (lift.value < -screenH * 0.05f && velocity < -1500f)) onUnlock()
+            lift.animateTo(0f, LibreMotion.panel())
+        }
+    }
+    // La liste des notifications occupe le milieu de l'écran et capte les glissements :
+    // le surplus vers le haut (liste en bout de course ou trop courte) soulève l'écran.
+    val nested = remember {
+        object : androidx.compose.ui.input.nestedscroll.NestedScrollConnection {
+            override fun onPreScroll(available: androidx.compose.ui.geometry.Offset, source: androidx.compose.ui.input.nestedscroll.NestedScrollSource): androidx.compose.ui.geometry.Offset {
+                if (lift.value < 0f && available.y > 0f) {
+                    val used = minOf(available.y, -lift.value)
+                    scope.launch { lift.snapTo(lift.value + used) }
+                    return androidx.compose.ui.geometry.Offset(0f, used)
+                }
+                return androidx.compose.ui.geometry.Offset.Zero
+            }
+
+            override fun onPostScroll(consumed: androidx.compose.ui.geometry.Offset, available: androidx.compose.ui.geometry.Offset, source: androidx.compose.ui.input.nestedscroll.NestedScrollSource): androidx.compose.ui.geometry.Offset {
+                if (available.y < 0f && source == androidx.compose.ui.input.nestedscroll.NestedScrollSource.UserInput) {
+                    scope.launch { lift.snapTo(lift.value + available.y) }
+                    return androidx.compose.ui.geometry.Offset(0f, available.y)
+                }
+                return androidx.compose.ui.geometry.Offset.Zero
+            }
+
+            override suspend fun onPreFling(available: androidx.compose.ui.unit.Velocity): androidx.compose.ui.unit.Velocity {
+                if (lift.value < 0f) {
+                    release(available.y)
+                    return available
+                }
+                return androidx.compose.ui.unit.Velocity.Zero
+            }
+        }
+    }
 
     CompositionLocalProvider(LocalBackdrop provides wallpaper?.backdrop, LocalGlassStyle provides GlassStyle.onWallpaper(0.16f)) {
         Box(
             Modifier
                 .fillMaxSize()
                 .background(Color.Black)
+                .onSizeChanged { screenH = it.height.toFloat() }
+                .nestedScroll(nested)
                 .pointerInput(Unit) {
                     detectVerticalDragGestures(
-                        onDragEnd = {
-                            scope.launch {
-                                if (lift.value < -size.height * 0.18f) {
-                                    onUnlock()
-                                    lift.animateTo(0f, LibreMotion.panel())
-                                } else lift.animateTo(0f, LibreMotion.panel())
-                            }
-                        },
+                        onDragEnd = { release(0f) },
+                        onDragCancel = { release(0f) },
                     ) { change, d ->
                         change.consume()
                         scope.launch { lift.snapTo((lift.value + d).coerceAtMost(0f)) }
