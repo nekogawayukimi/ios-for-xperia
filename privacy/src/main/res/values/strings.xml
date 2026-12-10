@@ -1,0 +1,9 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <string name="app_name">Confidentialité</string>
+    <string name="vpn_session">Libre Xperia · Filtrage du pistage</string>
+    <string name="channel_protection">Protection anti-pistage</string>
+    <string name="notif_title">Protection anti-pistage active</string>
+    <string name="notif_text">Publicité et télémétrie de Google bloquées</string>
+    <string name="notif_stop">Arrêter</string>
+</resources>
