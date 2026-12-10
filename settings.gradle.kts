@@ -18,4 +18,5 @@ rootProject.name = "libre-xperia"
 include(":core:design")
 include(":core:data")
 include(":launcher")
+include(":phone")
 include(":calendar")
