@@ -2,6 +2,8 @@
 
 package fr.librexperia.launcher.ui
 
+import androidx.compose.foundation.layout.asPaddingValues
+import androidx.compose.foundation.layout.navigationBars
 import androidx.compose.foundation.layout.statusBarsIgnoringVisibility
 import android.app.RemoteInput
 import android.content.Intent
@@ -167,7 +169,7 @@ fun NotificationCenter(progress: () -> Float, onClose: () -> Unit) {
     OverlayScaffold(progress = progress, onClose = onClose, dim = 0.55f, closeOnTap = false) {
         LazyColumn(
             Modifier.fillMaxSize().windowInsetsPadding(WindowInsets.statusBarsIgnoringVisibility).windowInsetsPadding(WindowInsets.ime),
-            contentPadding = PaddingValues(start = 14.dp, end = 14.dp, top = 24.dp, bottom = 80.dp),
+            contentPadding = PaddingValues(start = 14.dp, end = 14.dp, top = 24.dp, bottom = 80.dp + WindowInsets.navigationBars.asPaddingValues().calculateBottomPadding()),
             verticalArrangement = Arrangement.spacedBy(10.dp),
         ) {
             item {

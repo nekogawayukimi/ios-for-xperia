@@ -218,6 +218,9 @@ fun WeatherRoot(vm: WeatherViewModel) {
     }
 }
 
+/** Hauteur de la barre du bas (points des pages, liste), hors barre de navigation d'Android. */
+private val WeatherBarHeight = 56.dp
+
 @Composable
 private fun CityPager(
     places: List<Place>,
@@ -246,7 +249,7 @@ private fun CityPager(
                 error = errorFor(place),
                 onRefresh = { onRefresh(place) },
                 topInset = insets.calculateTopPadding(),
-                bottomPadding = bottom + 64.dp,
+                bottomPadding = bottom + WeatherBarHeight,
             )
         }
 
@@ -257,7 +260,7 @@ private fun CityPager(
                 .fillMaxWidth()
                 .glass(RoundedCornerShape(0.dp), GlassStyle.onWallpaper(alpha = 0.12f))
                 .padding(bottom = bottom)
-                .height(56.dp)
+                .height(WeatherBarHeight)
                 .padding(horizontal = 20.dp),
             verticalAlignment = Alignment.CenterVertically,
             horizontalArrangement = Arrangement.SpaceBetween,

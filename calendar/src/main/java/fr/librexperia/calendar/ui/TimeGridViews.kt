@@ -1,5 +1,6 @@
 package fr.librexperia.calendar.ui
 
+import fr.librexperia.design.bottomBarClearance
 import androidx.compose.foundation.Canvas
 import androidx.compose.foundation.background
 import androidx.compose.foundation.clickable
@@ -176,7 +177,7 @@ fun TimeGridScreen(env: AgendaEnv, week: Boolean) {
                     }
                 }
                 .verticalScroll(scroll)
-                .padding(top = 12.dp, bottom = 120.dp),
+                .padding(top = 12.dp, bottom = bottomBarClearance()),
         ) {
             HourLabels(hour)
             HorizontalPager(pager, Modifier.weight(1f).height(hour * 24), beyondViewportPageCount = 1, key = { it }) { page ->

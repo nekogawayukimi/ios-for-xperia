@@ -47,6 +47,7 @@ import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
+import androidx.compose.ui.draw.clipToBounds
 import androidx.compose.ui.graphics.Brush
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.graphicsLayer
@@ -87,6 +88,7 @@ fun CityPage(
     error: Boolean,
     onRefresh: () -> Unit,
     topInset: Dp,
+    /** Hauteur de la barre du bas (navigation d'Android comprise) : rien ne défile dessous. */
     bottomPadding: Dp,
     modifier: Modifier = Modifier,
 ) {
@@ -109,7 +111,8 @@ fun CityPage(
             isRefreshing = loading && forecast != null,
             onRefresh = onRefresh,
             state = pullState,
-            modifier = Modifier.fillMaxSize(),
+            // Le ciel reste en plein écran, mais les cartes s'arrêtent au-dessus de la barre du bas.
+            modifier = Modifier.fillMaxSize().padding(bottom = bottomPadding).clipToBounds(),
             indicator = {
                 PullToRefreshDefaults.Indicator(
                     state = pullState,
@@ -123,7 +126,7 @@ fun CityPage(
             LazyColumn(
                 state = listState,
                 modifier = Modifier.fillMaxSize(),
-                contentPadding = PaddingValues(start = 16.dp, end = 16.dp, top = topInset + 36.dp, bottom = bottomPadding + 24.dp),
+                contentPadding = PaddingValues(start = 16.dp, end = 16.dp, top = topInset + 36.dp, bottom = 24.dp),
                 verticalArrangement = Arrangement.spacedBy(12.dp),
             ) {
                 item(key = "header") {

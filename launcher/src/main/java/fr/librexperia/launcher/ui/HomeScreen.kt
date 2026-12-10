@@ -641,7 +641,10 @@ fun HomeScreen(
                             Modifier
                                 .fillMaxSize()
                                 .windowInsetsPadding(WindowInsets.statusBarsIgnoringVisibility)
-                                .padding(top = 18.dp + editInset, bottom = 196.dp)
+                                // La grille s'arrête au-dessus du bouton « Rechercher » et du dock,
+                                // qui remontent avec la barre de navigation d'Android (gestes ou 3 boutons).
+                                .windowInsetsPadding(WindowInsets.navigationBars)
+                                .padding(top = 18.dp + editInset, bottom = HomeGridBottom)
                                 .padding(horizontal = 20.dp),
                         ) {
                             HomePageGrid(page - 1, previewPage(page - 1), env)
@@ -658,7 +661,7 @@ fun HomeScreen(
                     Modifier
                         .align(Alignment.BottomCenter)
                         .windowInsetsPadding(WindowInsets.navigationBars)
-                        .padding(bottom = 136.dp)
+                        .padding(bottom = SearchPillBottom)
                         .graphicsLayer(dockLayer),
                 ) {
                     val onHomePage = pagerState.currentPage in 1..homePageCount
@@ -675,9 +678,9 @@ fun HomeScreen(
                         .graphicsLayer(dockLayer)
                         .align(Alignment.BottomCenter)
                         .windowInsetsPadding(WindowInsets.navigationBars)
-                        .padding(start = 12.dp, end = 12.dp, bottom = 24.dp)
+                        .padding(start = 12.dp, end = 12.dp, bottom = DockBottomMargin)
                         .fillMaxWidth()
-                        .height(96.dp)
+                        .height(DockHeight)
                         .onGloballyPositioned { state.dockBounds = it.boundsInWindow() }
                         .glass(RoundedCornerShape(34.dp)),
                     contentAlignment = Alignment.Center,
@@ -845,3 +848,13 @@ fun PageDots(pageCount: Int, current: Int) {
         }
     }
 }
+
+/** Dock : hauteur et marge basse, au-dessus de la barre de navigation d'Android. */
+internal val DockHeight = 96.dp
+internal val DockBottomMargin = 24.dp
+
+/** Bouton « Rechercher » / points de pages : posés 16 dp au-dessus du dock. */
+internal val SearchPillBottom = DockBottomMargin + DockHeight + 16.dp
+
+/** Bas de la grille d'accueil : au-dessus du bouton « Rechercher » (zone tactile de 48 dp) avec 12 dp d'air. */
+internal val HomeGridBottom = SearchPillBottom + 48.dp + 12.dp

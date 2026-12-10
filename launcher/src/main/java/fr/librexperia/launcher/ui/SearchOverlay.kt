@@ -2,6 +2,8 @@
 
 package fr.librexperia.launcher.ui
 
+import androidx.compose.foundation.layout.asPaddingValues
+import androidx.compose.foundation.layout.navigationBars
 import androidx.compose.foundation.layout.statusBarsIgnoringVisibility
 import android.Manifest
 import android.content.Context
@@ -199,7 +201,7 @@ fun SearchOverlay(prefs: LauncherPrefs, entries: List<AppEntry>, progress: () ->
                 Text("Annuler", style = Libre.type.body, color = Color.White, modifier = Modifier.padding(start = 12.dp).clickable(onClick = onClose))
             }
             LazyColumn(
-                contentPadding = PaddingValues(start = 16.dp, end = 16.dp, top = 6.dp, bottom = 40.dp),
+                contentPadding = PaddingValues(start = 16.dp, end = 16.dp, top = 6.dp, bottom = 40.dp + WindowInsets.navigationBars.asPaddingValues().calculateBottomPadding()),
                 verticalArrangement = Arrangement.spacedBy(12.dp),
             ) {
                 if (q.isEmpty()) {

@@ -1,5 +1,6 @@
 package fr.librexperia.calendar.ui
 
+import fr.librexperia.design.bottomBarClearance
 import android.provider.CalendarContract.Attendees
 import androidx.compose.foundation.ExperimentalFoundationApi
 import androidx.compose.foundation.background
@@ -80,7 +81,7 @@ fun ListScreen(env: AgendaEnv) {
             placeholder = "Rechercher un événement",
             modifier = Modifier.padding(horizontal = 16.dp).fillMaxWidth().focusRequester(focus),
         )
-        LazyColumn(Modifier.weight(1f), contentPadding = PaddingValues(bottom = 120.dp, top = 6.dp)) {
+        LazyColumn(Modifier.weight(1f), contentPadding = PaddingValues(bottom = bottomBarClearance(), top = 6.dp)) {
             if (list != null && grouped.isEmpty()) {
                 item {
                     Text(
@@ -118,7 +119,7 @@ fun InvitationsScreen(env: AgendaEnv, invitations: List<Occurrence>?) {
     val today = rememberToday()
     Column(Modifier.fillMaxSize().windowInsetsPadding(WindowInsets.statusBars)) {
         LargeTitle("Invitations")
-        LazyColumn(Modifier.weight(1f), contentPadding = PaddingValues(bottom = 120.dp, top = 6.dp), verticalArrangement = Arrangement.spacedBy(12.dp)) {
+        LazyColumn(Modifier.weight(1f), contentPadding = PaddingValues(bottom = bottomBarClearance(), top = 6.dp), verticalArrangement = Arrangement.spacedBy(12.dp)) {
             if (invitations != null && invitations.isEmpty()) {
                 item {
                     Text(

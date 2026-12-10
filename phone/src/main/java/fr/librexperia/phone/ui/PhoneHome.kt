@@ -1,5 +1,6 @@
 package fr.librexperia.phone.ui
 
+import fr.librexperia.design.LibreBottomBarLayout
 import androidx.activity.compose.BackHandler
 import androidx.compose.animation.AnimatedContent
 import androidx.compose.animation.core.tween
@@ -151,13 +152,27 @@ private fun TabsContent(
     onMissedCount: (Int) -> Unit,
     missedBadge: Int,
 ) {
-    Box(Modifier.fillMaxSize()) {
+    // Le contenu s'arrête au-dessus de la barre d'onglets (mesurée, barre de navigation comprise) : rien ne passe dessous.
+    LibreBottomBarLayout(
+        bottomBar = {
+            FloatingTabBar(
+                items = listOf(
+                    TabItem(Tab.Favorites.label, PhoneIcons.StarFilled),
+                    TabItem(Tab.Recents.label, PhoneIcons.Recents, badge = missedBadge),
+                    TabItem(Tab.Contacts.label, PhoneIcons.Contacts),
+                    TabItem(Tab.Keypad.label, PhoneIcons.Keypad),
+                    TabItem(Tab.Voicemail.label, PhoneIcons.Voicemail),
+                ),
+                selected = tab.ordinal,
+                onSelect = { onTab(Tab.entries[it]) },
+            )
+        },
+    ) {
         Column(Modifier.fillMaxSize()) {
             if (!isDefaultDialer) {
                 DefaultDialerBanner(onRequestDialerRole)
             }
-            // Le contenu s'arrête au-dessus de la barre d'onglets (64 dp + marges), rien ne passe dessous.
-            Box(Modifier.weight(1f).navigationBarsPadding().padding(bottom = 80.dp).clipToBounds()) {
+            Box(Modifier.weight(1f).clipToBounds()) {
                 when (tab) {
                     Tab.Favorites -> FavoritesTab(refreshTick, nav)
                     Tab.Recents -> RecentsTab(refreshTick, nav, onMissedCount)
@@ -167,18 +182,6 @@ private fun TabsContent(
                 }
             }
         }
-        FloatingTabBar(
-            items = listOf(
-                TabItem(Tab.Favorites.label, PhoneIcons.StarFilled),
-                TabItem(Tab.Recents.label, PhoneIcons.Recents, badge = missedBadge),
-                TabItem(Tab.Contacts.label, PhoneIcons.Contacts),
-                TabItem(Tab.Keypad.label, PhoneIcons.Keypad),
-                TabItem(Tab.Voicemail.label, PhoneIcons.Voicemail),
-            ),
-            selected = tab.ordinal,
-            onSelect = { onTab(Tab.entries[it]) },
-            modifier = Modifier.align(Alignment.BottomCenter),
-        )
     }
     if (isDefaultDialer && !prefs.onboardingDone) {
         androidx.compose.runtime.LaunchedEffect(Unit) { onRequestPermissions() }

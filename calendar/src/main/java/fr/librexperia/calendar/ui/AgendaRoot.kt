@@ -61,6 +61,7 @@ import fr.librexperia.calendar.data.AgendaSettings
 import fr.librexperia.calendar.data.CalendarRepository
 import fr.librexperia.calendar.data.Occurrence
 import fr.librexperia.design.Libre
+import fr.librexperia.design.LibreBottomBarLayout
 import fr.librexperia.design.LibreIcons
 import fr.librexperia.design.LibreTheme
 import kotlinx.coroutines.Dispatchers
@@ -131,6 +132,16 @@ private fun AgendaContent(state: AgendaUiState, repo: CalendarRepository, prefs:
 
     CompositionLocalProvider(LocalAgendaEnv provides env) {
         Box(Modifier.fillMaxSize()) {
+            // Le contenu s'arrête au-dessus de la barre d'onglets : rien ne passe dessous.
+            LibreBottomBarLayout(
+                bottomBar = {
+                    AgendaTabBar(
+                        selected = state.tab,
+                        onSelect = { state.tab = it },
+                        invitationCount = invitations?.size ?: 0,
+                    )
+                },
+            ) {
             AnimatedContent(
                 targetState = state.tab to (if (state.tab == 0) state.mode else ViewMode.Month),
                 transitionSpec = {
@@ -157,12 +168,7 @@ private fun AgendaContent(state: AgendaUiState, repo: CalendarRepository, prefs:
                     else -> InvitationsScreen(env, invitations)
                 }
             }
-            AgendaTabBar(
-                selected = state.tab,
-                onSelect = { state.tab = it },
-                invitationCount = invitations?.size ?: 0,
-                modifier = Modifier.align(Alignment.BottomCenter),
-            )
+            }
 
             val detail = state.detail
             AnimatedVisibility(detail != null, enter = slideInHorizontally { it }, exit = slideOutHorizontally { it }) {

@@ -27,6 +27,7 @@ import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.navigationBars
+import androidx.compose.foundation.layout.asPaddingValues
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.statusBars
@@ -255,7 +256,7 @@ private fun PdfPreview(item: FileItem, onZoom: (Boolean) -> Unit) {
             Modifier.fillMaxSize().background(Color(0xFF2A2B30)).pinchZoom(zoom, verticalScrollInside = true, onZoomChange = onZoom)
                 .pointerInput(Unit) { detectTapGestures(onDoubleTap = { if (zoom.zoomed) zoom.reset() else zoom.scale = 2f; onZoom(zoom.zoomed) }) }
                 .zoomLayer(zoom),
-            contentPadding = androidx.compose.foundation.layout.PaddingValues(top = 110.dp, bottom = 120.dp, start = 10.dp, end = 10.dp),
+            contentPadding = androidx.compose.foundation.layout.PaddingValues(top = 110.dp, bottom = previewBottomSpace(), start = 10.dp, end = 10.dp),
             verticalArrangement = Arrangement.spacedBy(10.dp),
         ) {
             items((0 until renderer.pageCount).toList()) { index ->
@@ -311,7 +312,7 @@ private fun TextPreview(item: FileItem) {
     if (t == null) { Loading(); return }
     Box(
         Modifier.fillMaxSize().verticalScroll(rememberScrollState()).horizontalScroll(rememberScrollState())
-            .padding(top = 110.dp, bottom = 120.dp, start = 16.dp, end = 16.dp),
+            .padding(top = 110.dp, bottom = previewBottomSpace(), start = 16.dp, end = 16.dp),
     ) {
         Text(t, style = Libre.type.footnote.copy(fontFamily = FontFamily.Monospace, fontSize = 12.5.sp, lineHeight = 18.sp), color = Libre.colors.textPrimary)
     }
@@ -351,10 +352,16 @@ private fun MediaPreview(item: FileItem, active: Boolean) {
                 }
             },
             onRelease = { it.stopPlayback() },
-            modifier = if (audio) Modifier.align(Alignment.BottomCenter).fillMaxWidth().height(140.dp).padding(bottom = 90.dp) else Modifier.fillMaxWidth(),
+            modifier = if (audio) Modifier.align(Alignment.BottomCenter).fillMaxWidth().height(previewBottomSpace() + 50.dp).padding(bottom = previewBottomSpace()) else Modifier.fillMaxWidth(),
         )
     }
 }
+
+/** Bas de l'aperçu : barre d'actions flottante (64 dp + marges) et barre de navigation d'Android. */
+@Composable
+private fun previewBottomSpace(): androidx.compose.ui.unit.Dp =
+    SelectionBarSpace + 16.dp + androidx.compose.foundation.layout.WindowInsets.navigationBars
+        .asPaddingValues().calculateBottomPadding()
 
 /** Contenu d'une archive ZIP et bouton « Décompresser ». */
 @Composable
@@ -364,7 +371,7 @@ private fun ZipPreview(vm: FilesViewModel, item: FileItem) {
     }
     val r = entries ?: run { Loading(); return }
     val list = r.getOrNull() ?: run { Failure("Cette archive est endommagée ou chiffrée."); return }
-    LazyColumn(Modifier.fillMaxSize(), contentPadding = androidx.compose.foundation.layout.PaddingValues(top = 110.dp, bottom = 130.dp)) {
+    LazyColumn(Modifier.fillMaxSize(), contentPadding = androidx.compose.foundation.layout.PaddingValues(top = 110.dp, bottom = previewBottomSpace())) {
         item {
             Column(Modifier.fillMaxWidth().padding(16.dp), horizontalAlignment = Alignment.CenterHorizontally, verticalArrangement = Arrangement.spacedBy(10.dp)) {
                 DocumentGlyph(FileKind.Archive, 72.dp, 90.dp)

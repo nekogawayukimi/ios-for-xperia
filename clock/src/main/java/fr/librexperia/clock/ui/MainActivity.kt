@@ -1,5 +1,6 @@
 package fr.librexperia.clock.ui
 
+import fr.librexperia.design.LibreBottomBarLayout
 import android.Manifest
 import android.app.PendingIntent
 import android.content.Context
@@ -202,15 +203,17 @@ private val TABS = listOf(
 @Composable
 fun ClockRoot(tab: Int, onTab: (Int) -> Unit, newAlarmRequest: Boolean, onNewAlarmHandled: () -> Unit) {
     Box(Modifier.fillMaxSize().background(Libre.colors.background)) {
-        Crossfade(tab, animationSpec = tween(180), label = "tab") { t ->
-            when (t) {
-                MainActivity.TAB_WORLD -> WorldClockTab()
-                MainActivity.TAB_ALARMS -> AlarmsTab(newAlarmRequest, onNewAlarmHandled)
-                MainActivity.TAB_STOPWATCH -> StopwatchTab()
-                else -> TimersTab()
+        // Le contenu s'arrête au-dessus de la barre d'onglets : rien ne passe dessous.
+        LibreBottomBarLayout(bottomBar = { ClockTabBar(tab, onTab) }) {
+            Crossfade(tab, animationSpec = tween(180), label = "tab") { t ->
+                when (t) {
+                    MainActivity.TAB_WORLD -> WorldClockTab()
+                    MainActivity.TAB_ALARMS -> AlarmsTab(newAlarmRequest, onNewAlarmHandled)
+                    MainActivity.TAB_STOPWATCH -> StopwatchTab()
+                    else -> TimersTab()
+                }
             }
         }
-        ClockTabBar(tab, onTab, Modifier.align(Alignment.BottomCenter))
     }
 }
 

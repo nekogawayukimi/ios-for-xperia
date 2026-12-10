@@ -7,6 +7,10 @@ plugins {
 android {
     namespace = "fr.librexperia.design"
     buildFeatures { compose = true }
+    // Tests d'interface Compose sur la JVM (Robolectric) : la CI n'a pas d'émulateur.
+    testOptions {
+        unitTests.isIncludeAndroidResources = true
+    }
 }
 
 dependencies {
@@ -23,4 +27,8 @@ dependencies {
     api(libs.kotlinx.coroutines.android)
     debugImplementation(libs.compose.ui.tooling)
     testImplementation(libs.junit)
+    testImplementation(libs.robolectric)
+    testImplementation(platform(libs.compose.bom))
+    testImplementation(libs.compose.ui.test.junit4)
+    debugImplementation(libs.compose.ui.test.manifest)
 }

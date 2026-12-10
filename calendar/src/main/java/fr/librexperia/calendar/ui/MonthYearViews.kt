@@ -1,5 +1,6 @@
 package fr.librexperia.calendar.ui
 
+import fr.librexperia.design.BottomBarSpacer
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.foundation.layout.heightIn
 import fr.librexperia.design.pressScaleEffect
@@ -188,7 +189,7 @@ private fun MonthPage(env: AgendaEnv, month: YearMonth, today: LocalDate) {
             modifier = Modifier.padding(start = 6.dp, top = 18.dp, bottom = 8.dp),
         )
         DayEventList(env, days[selected].orEmpty(), selected)
-        Spacer(Modifier.height(120.dp))
+        BottomBarSpacer()
     }
 }
 
@@ -312,7 +313,7 @@ fun YearScreen(env: AgendaEnv) {
                     state.mode = ViewMode.Month
                 }
             }
-            item { Spacer(Modifier.height(110.dp)) }
+            item { BottomBarSpacer() }
         }
     }
     // « Aujourd'hui » depuis une autre vue : revient sur l'année en cours.
