@@ -164,6 +164,8 @@ fun HomeIcon(
     val dim by animateFloatAsState(if (pressed && !state.editMode) 0.28f else 0f, tween(120), label = "dim")
     val hoverScale by animateFloatAsState(if (highlighted) 1.18f else 1f, LibreMotion.move(), label = "hover")
     val cb by rememberUpdatedState(callbacks)
+    // Suppression : rétrécit jusqu'à 0 en s'effaçant. Apparition : grandit depuis 0 (nouvelle app).
+    val removeScale by animateFloatAsState(if (state.removingId == id) 0f else 1f, tween(250), label = "remove")
 
     // Cascade de 118 % à 100 % au retour sur l'accueil, 15 ms de décalage par icône.
     val cascade = remember { Animatable(1f) }
@@ -185,7 +187,11 @@ fun HomeIcon(
 
     Column(
         modifier
-            .graphicsLayer { alpha = if (hidden) 0f else 1f }
+            .graphicsLayer {
+                val r = removeScale
+                alpha = if (hidden) 0f else r
+                scaleX = r; scaleY = r
+            }
             .semantics(mergeDescendants = true) {
                 role = Role.Button
                 if (label != null) contentDescription = label
@@ -249,18 +255,21 @@ fun HomeIcon(
                 visible = state.editMode && cb.onRemove != null,
                 enter = scaleIn(LibreMotion.badge()),
                 exit = scaleOut(),
-                modifier = Modifier.align(Alignment.TopStart).offset(x = (-8).dp, y = (-8).dp),
+                modifier = Modifier.align(Alignment.TopStart).offset(x = (-18).dp, y = (-18).dp),
             ) {
+                // Pastille de 24 dp, zone tactile de 44 dp.
                 Box(
                     Modifier
-                        .size(24.dp)
-                        .shadow(2.dp, CircleShape)
-                        .clip(CircleShape)
-                        .background(Color(0xFFDDDEE3))
-                        .clickable(role = Role.Button, onClickLabel = "Retirer") { cb.onRemove?.invoke() },
+                        .size(44.dp)
+                        .clickable(role = Role.Button, onClickLabel = "Retirer", indication = null, interactionSource = null) { cb.onRemove?.invoke() },
                     contentAlignment = Alignment.Center,
                 ) {
-                    Icon(LibreIcons.Minus, contentDescription = "Retirer", tint = Color(0xFF111318), modifier = Modifier.size(14.dp))
+                    Box(
+                        Modifier.size(24.dp).shadow(2.dp, CircleShape).clip(CircleShape).background(Color(0xFFDDDEE3)),
+                        contentAlignment = Alignment.Center,
+                    ) {
+                        Icon(LibreIcons.Minus, contentDescription = "Retirer", tint = Color(0xFF111318), modifier = Modifier.size(14.dp))
+                    }
                 }
             }
         }

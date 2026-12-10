@@ -1,5 +1,6 @@
 package fr.librexperia.design
 
+import androidx.compose.material3.minimumInteractiveComponentSize
 import androidx.compose.animation.animateColorAsState
 import androidx.compose.animation.core.animateFloatAsState
 import androidx.compose.foundation.background
@@ -228,20 +229,24 @@ fun GlassPillButton(
     icon: ImageVector? = null,
     style: GlassStyle = LocalGlassStyle.current,
     contentColor: Color = Color.White,
+    contentDescription: String? = null,
 ) {
     val interaction = remember { MutableInteractionSource() }
+    val iconOnly = text.isEmpty()
     Row(
         modifier
+            // Zone tactile d'au moins 48 dp, même si la gélule n'en mesure que 34.
+            .minimumInteractiveComponentSize()
             .pressScaleEffect(interaction)
             .glass(CircleShape, style)
-            .clickable(interaction, indication = null, role = Role.Button, onClick = onClick)
+            .clickable(interaction, indication = null, role = Role.Button, onClickLabel = contentDescription, onClick = onClick)
             .height(34.dp)
-            .padding(horizontal = 14.dp),
+            .then(if (iconOnly) Modifier.width(34.dp) else Modifier.padding(horizontal = 14.dp)),
         verticalAlignment = Alignment.CenterVertically,
-        horizontalArrangement = Arrangement.spacedBy(6.dp),
+        horizontalArrangement = if (iconOnly) Arrangement.Center else Arrangement.spacedBy(6.dp),
     ) {
-        if (icon != null) Icon(icon, contentDescription = null, tint = contentColor, modifier = Modifier.size(15.dp))
-        Text(text, style = Libre.type.callout.copy(fontWeight = androidx.compose.ui.text.font.FontWeight.SemiBold), color = contentColor)
+        if (icon != null) Icon(icon, contentDescription = if (iconOnly) contentDescription else null, tint = contentColor, modifier = Modifier.size(if (iconOnly) 17.dp else 15.dp))
+        if (!iconOnly) Text(text, style = Libre.type.callout.copy(fontWeight = androidx.compose.ui.text.font.FontWeight.SemiBold), color = contentColor)
     }
 }
 
