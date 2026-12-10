@@ -173,13 +173,20 @@ def icon_launcher():
     ]
 
 
+def gear_path(cx, cy, r_out, r_in, teeth, hole):
+    pts = []
+    step = 360 / teeth
+    for t in range(teeth):
+        a = t * step
+        for da, r in ((-0.30, r_in), (-0.17, r_out), (0.17, r_out), (0.30, r_in)):
+            pts.append(polar(cx, cy, r, a + da * step))
+    d = "M" + "L".join(f"{x:.2f},{y:.2f}" for x, y in pts) + "z"
+    return d + circle(cx, cy, hole)
+
+
 def icon_settings():
-    els = []
-    for y, k in ((38, 62), (54, 41), (70, 56)):
-        els.append(El(line(33, y, 75, y), "soft", stroke=True, width=5))
-        els.append(El(line(33, y, k, y), stroke=True, width=5))
-        els.append(El(circle(k, y, 6.5), light=WHITE))
-    return els
+    g = gear_path(C, C, 24, 18.5, 8, 7.5)
+    return [El(g, evenodd=True), El(g, stroke=True, width=2.6)]
 
 
 # Combiné : dessiné à la main dans la grille 108 (aucun emprunt).
@@ -194,11 +201,12 @@ def icon_phone():
 
 
 def icon_contacts():
-    return [
-        El(circle(54, 43, 10.5)),
-        El("M33.5,75.5c1.8-10.3,10.2-17,20.5-17s18.7,6.7,20.5,17c0.2,1.1-0.7,2.1-1.8,2.1h-37.4"
-           "c-1.1,0-2-1-1.8-2.1z"),
-    ]
+    page = rrect(29, 29, 43, 50, 9)
+    person = (circle(50.5, 47, 7) +
+              "M37.5,68.5c1.4-7,6.6-11.5,13-11.5s11.6,4.5,13,11.5c0.2,1-0.6,1.8-1.6,1.8h-22.8c-1,0-1.8-0.8-1.6-1.8z")
+    tabs = [("#7CC2FF", 34), ("#3F8EFF", 47.5), ("#1C55CC", 61)]
+    els = [El(rrect(64, y, 16, 11.5, 4), "accent", light=c, dark=c, mono_alpha=0.6) for c, y in tabs]
+    return els + [El(page + person, evenodd=True)]
 
 
 def icon_messages():
@@ -219,13 +227,10 @@ def icon_weather():
 
 
 def icon_calculator():
-    a, b, r = 41, 67, 7.5
-    return [
-        El(line(a - r, a, a + r, a) + line(a, a - r, a, a + r), stroke=True, width=6),
-        El(line(b - r, a, b + r, a), stroke=True, width=6),
-        El(line(a - 5.5, b - 5.5, a + 5.5, b + 5.5) + line(a + 5.5, b - 5.5, a - 5.5, b + 5.5), stroke=True, width=6),
-        El(line(b - r, b - 4, b + r, b - 4) + line(b - r, b + 4, b + r, b + 4), stroke=True, width=6),
-    ]
+    body = rrect(35, 27, 38, 54, 10)
+    screen = rrect(40.5, 32.5, 27, 12, 4)
+    keys = "".join(rrect(40.5 + 15 * i, 50 + 9.8 * j, 12, 7, 3) for j in range(3) for i in range(2))
+    return [El(body + screen + keys, evenodd=True)]
 
 
 def icon_clock():
@@ -262,7 +267,6 @@ def icon_calendar():
     return [
         El(head + rrect(39.5, 26, 6, 12, 3) + rrect(62.5, 26, 6, 12, 3)),
         El(body),
-        El(circle(54, 62.5, 7.5), "accent", light="#FF3B5C", dark="#FF5A6E", mono_alpha=0, shadow=False),
     ]
 
 
@@ -289,7 +293,7 @@ ICONS = {
     "launcher": ("Libre Xperia", "#6B6BFF", "#A13FE0", ("#B7B4FF", "#8E7BFF"), icon_launcher),
     "settings": ("Réglages", "#7D8BA3", "#3E4859", ("#E6EAF2", "#A9B3C4"), icon_settings),
     "phone": ("Téléphone", "#3EE08F", "#0E9B6C", ("#7BF0B4", "#2CCB83"), icon_phone),
-    "contacts": ("Contacts", "#FFA24A", "#F0573C", ("#FFC48A", "#FF8352"), icon_contacts),
+    "contacts": ("Contacts", "#A4AAB6", "#5F6674", ("#E6EAF2", "#A9B3C4"), icon_contacts),
     "messages": ("Messages", "#3EE08F", "#0E9B6C", ("#7BF0B4", "#2CCB83"), icon_messages),
     "weather": ("Météo", "#3BA7FF", "#1F48C9", ("#F4F8FF", "#C9DAFF"), icon_weather),
     "calculator": ("Calculatrice", "#FFB938", "#F2701E", ("#FFD27A", "#FF9A3C"), icon_calculator),
@@ -302,7 +306,7 @@ ICONS = {
 MONO_OVERRIDE = {"clock": icon_clock_mono}
 
 # Agrandissement des pictogrammes autour du centre (formes simples, bien lisibles).
-SCALE = {"phone": 1.0, "launcher": 1.05, "files": 1.06, "settings": 1.04, "privacy": 1.06}
+SCALE = {"phone": 1.0, "launcher": 1.05, "files": 1.06, "privacy": 1.06}
 
 # Fond de l'horloge en mode sombre : bleu nuit plus profond, le cadran porte la couleur.
 DARK_BG_OVERRIDE = {"clock": bg_paint("#1D2133", "#090B12")}
