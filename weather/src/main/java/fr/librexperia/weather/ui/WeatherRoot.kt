@@ -1,6 +1,7 @@
 package fr.librexperia.weather.ui
 
 import android.Manifest
+import android.app.Activity
 import android.content.Intent
 import android.net.Uri
 import android.provider.Settings
@@ -39,6 +40,7 @@ import androidx.compose.material3.Icon
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
+import androidx.compose.runtime.SideEffect
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableIntStateOf
 import androidx.compose.runtime.mutableStateOf
@@ -51,7 +53,11 @@ import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.platform.LocalContext
+import androidx.compose.ui.platform.LocalView
+import androidx.core.view.WindowCompat
 import androidx.compose.ui.semantics.Role
+import androidx.compose.ui.semantics.contentDescription
+import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.IntOffset
 import androidx.compose.ui.unit.dp
@@ -93,6 +99,16 @@ fun WeatherRoot(vm: WeatherViewModel) {
     var hasLocation by rememberSaveable { mutableStateOf(vm.hasLocationPermission()) }
 
     LaunchedEffect(places.isEmpty()) { if (places.isEmpty()) showList = true }
+
+    // Icônes de la barre d'état : claires sur le ciel, sombres sur la liste en mode clair.
+    val view = LocalView.current
+    val lightBars = showList && preview == null && !Libre.colors.isDark
+    SideEffect {
+        val window = (view.context as? Activity)?.window ?: return@SideEffect
+        val controller = WindowCompat.getInsetsController(window, view)
+        controller.isAppearanceLightStatusBars = lightBars
+        controller.isAppearanceLightNavigationBars = lightBars
+    }
 
     val permissions = rememberLauncherForActivityResult(ActivityResultContracts.RequestMultiplePermissions()) { result ->
         val granted = result[Manifest.permission.ACCESS_COARSE_LOCATION] == true
@@ -246,8 +262,12 @@ private fun CityPager(
             verticalAlignment = Alignment.CenterVertically,
             horizontalArrangement = Arrangement.SpaceBetween,
         ) {
-            Box(Modifier.size(40.dp))
-            Row(horizontalArrangement = Arrangement.spacedBy(7.dp), verticalAlignment = Alignment.CenterVertically) {
+            Box(Modifier.size(48.dp))
+            Row(
+                Modifier.semantics { contentDescription = "Ville ${pagerState.currentPage + 1} sur ${places.size}" },
+                horizontalArrangement = Arrangement.spacedBy(7.dp),
+                verticalAlignment = Alignment.CenterVertically,
+            ) {
                 places.forEachIndexed { i, p ->
                     val active = i == pagerState.currentPage
                     val tint = Color.White.copy(alpha = if (active) 1f else 0.45f)
@@ -260,7 +280,7 @@ private fun CityPager(
             }
             Box(
                 Modifier
-                    .size(40.dp)
+                    .size(48.dp)
                     .clip(CircleShape)
                     .clickable(role = Role.Button, onClickLabel = "Liste des villes", onClick = onOpenList),
                 contentAlignment = Alignment.Center,

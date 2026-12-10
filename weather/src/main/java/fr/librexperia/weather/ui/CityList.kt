@@ -1,6 +1,17 @@
 package fr.librexperia.weather.ui
 
 import androidx.compose.animation.AnimatedVisibility
+import androidx.compose.animation.core.Animatable
+import androidx.compose.foundation.gestures.detectHorizontalDragGestures
+import androidx.compose.foundation.layout.offset
+import androidx.compose.runtime.rememberCoroutineScope
+import androidx.compose.ui.draw.rotate
+import androidx.compose.ui.input.pointer.pointerInput
+import androidx.compose.ui.platform.LocalDensity
+import androidx.compose.ui.unit.IntOffset
+import fr.librexperia.design.LibreMotion
+import kotlinx.coroutines.launch
+import kotlin.math.roundToInt
 import androidx.compose.animation.fadeIn
 import androidx.compose.animation.fadeOut
 import androidx.compose.animation.scaleIn
@@ -115,7 +126,7 @@ fun CityListScreen(
                     } else {
                         Box(
                             Modifier
-                                .size(40.dp)
+                                .size(44.dp)
                                 .glass(CircleShape, barStyle)
                                 .clickable(role = Role.Button) { menu = true },
                             contentAlignment = Alignment.Center,
@@ -270,24 +281,61 @@ private fun CityCard(
         if (editing) {
             Box(
                 Modifier
-                    .size(26.dp)
+                    .size(44.dp)
                     .clip(CircleShape)
-                    .background(Libre.colors.red)
                     .clickable(role = Role.Button, onClickLabel = "Supprimer ${place.name}", onClick = onRemove),
                 contentAlignment = Alignment.Center,
             ) {
-                Icon(LibreIcons.Minus, contentDescription = "Supprimer", tint = Color.White, modifier = Modifier.size(16.dp))
+                Box(Modifier.size(26.dp).clip(CircleShape).background(Libre.colors.red), contentAlignment = Alignment.Center) {
+                    Icon(LibreIcons.Minus, contentDescription = "Supprimer ${place.name}", tint = Color.White, modifier = Modifier.size(16.dp))
+                }
             }
-            Spacer(Modifier.width(12.dp))
+            Spacer(Modifier.width(4.dp))
         }
+        val scope = rememberCoroutineScope()
+        val density = LocalDensity.current
+        val reveal = with(density) { 96.dp.toPx() }
+        val offset = remember { Animatable(0f) }
+        Box(Modifier.weight(1f).height(112.dp)) {
+            if (offset.value < -1f) {
+                Box(
+                    Modifier
+                        .align(Alignment.CenterEnd)
+                        .width(88.dp)
+                        .fillMaxHeight()
+                        .clip(RoundedCornerShape(22.dp))
+                        .background(Libre.colors.red)
+                        .clickable(role = Role.Button, onClickLabel = "Supprimer ${place.name}") {
+                            scope.launch { offset.snapTo(0f) }
+                            onRemove()
+                        },
+                    contentAlignment = Alignment.Center,
+                ) {
+                    Icon(LibreIcons.Trash, contentDescription = "Supprimer ${place.name}", tint = Color.White, modifier = Modifier.size(24.dp))
+                }
+            }
         Row(
             Modifier
-                .weight(1f)
-                .height(112.dp)
+                .fillMaxSize()
+                .offset { IntOffset(offset.value.roundToInt(), 0) }
+                .pointerInput(editing) {
+                    if (editing) return@pointerInput
+                    detectHorizontalDragGestures(
+                        onDragEnd = {
+                            scope.launch { offset.animateTo(if (offset.value < -reveal / 2) -reveal else 0f, LibreMotion.panel()) }
+                        },
+                        onDragCancel = { scope.launch { offset.animateTo(0f, LibreMotion.panel()) } },
+                    ) { change, drag ->
+                        change.consume()
+                        scope.launch { offset.snapTo((offset.value + drag).coerceIn(-reveal * 1.2f, 0f)) }
+                    }
+                }
                 .pressScaleEffect(interaction, 0.97f)
                 .clip(RoundedCornerShape(22.dp))
                 .background(cardBrush(sky))
-                .clickable(interaction, indication = null, role = Role.Button, onClick = onClick)
+                .clickable(interaction, indication = null, role = Role.Button) {
+                    if (offset.value < -1f) scope.launch { offset.animateTo(0f, LibreMotion.panel()) } else onClick()
+                }
                 .padding(horizontal = 16.dp, vertical = 14.dp),
         ) {
             Column(Modifier.weight(1f).fillMaxHeight(), verticalArrangement = Arrangement.SpaceBetween) {
@@ -324,32 +372,34 @@ private fun CityCard(
                 }
             }
         }
+        }
         if (editing) {
-            Spacer(Modifier.width(8.dp))
-            Column(verticalArrangement = Arrangement.spacedBy(6.dp)) {
-                MoveButton(LibreIcons.ArrowUp, "Monter", canMoveUp, onUp)
-                MoveButton(LibreIcons.ChevronDown, "Descendre", canMoveDown, onDown)
+            Spacer(Modifier.width(4.dp))
+            Column(verticalArrangement = Arrangement.spacedBy(2.dp)) {
+                MoveButton(LibreIcons.ChevronDown, "Monter ${place.name}", canMoveUp, onUp, up = true)
+                MoveButton(LibreIcons.ChevronDown, "Descendre ${place.name}", canMoveDown, onDown)
             }
         }
     }
 }
 
 @Composable
-private fun MoveButton(icon: androidx.compose.ui.graphics.vector.ImageVector, label: String, enabled: Boolean, onClick: () -> Unit) {
+private fun MoveButton(icon: androidx.compose.ui.graphics.vector.ImageVector, label: String, enabled: Boolean, onClick: () -> Unit, up: Boolean = false) {
     Box(
         Modifier
-            .size(34.dp)
+            .size(48.dp)
             .clip(CircleShape)
-            .background(Libre.colors.fill)
             .clickable(enabled = enabled, role = Role.Button, onClick = onClick),
         contentAlignment = Alignment.Center,
     ) {
-        Icon(
-            icon,
-            contentDescription = label,
-            tint = if (enabled) Libre.colors.textPrimary else Libre.colors.textTertiary,
-            modifier = Modifier.size(16.dp),
-        )
+        Box(Modifier.size(34.dp).clip(CircleShape).background(Libre.colors.fill), contentAlignment = Alignment.Center) {
+            Icon(
+                icon,
+                contentDescription = label,
+                tint = if (enabled) Libre.colors.textPrimary else Libre.colors.textTertiary,
+                modifier = Modifier.size(16.dp).rotate(if (up) 180f else 0f),
+            )
+        }
     }
 }
 
