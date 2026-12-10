@@ -4,7 +4,7 @@
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width,initial-scale=1">
 <title>Icônes Libre Xperia</title>
-<meta name="claude:search" content="Planche d'icônes d'apps originales dans l'esprit iOS pour un launcher Android : onze icônes en carré arrondi, en rendu clair, sombre et teinté. On bascule un téléphone d'aperçu entre les trois rendus et on compare chaque icône en grand. Ressemble à une planche de design d'icônes ou à un écran d'accueil de smartphone.">
+<meta name="claude:search" content="Planche d'icônes d'apps originales dans l'esprit iOS pour un launcher Android : onze icônes en carré arrondi, en couleur sur thème clair ou sombre, et en rendu teinté. On bascule un téléphone d'aperçu entre les trois rendus et on compare chaque icône en grand. Ressemble à une planche de design d'icônes ou à un écran d'accueil de smartphone.">
 <link rel="preconnect" href="https://fonts.googleapis.com"><link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
 <link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700&display=swap" rel="stylesheet">
 <style>
@@ -65,22 +65,22 @@ pre{background:var(--card);border:1px solid var(--line);border-radius:16px;paddi
 <body>
 <section class="band"><div class="wrap hero">
   <div>
-    <h1>Onze icônes pour Libre Xperia, en clair, sombre et teinté</h1>
+    <h1>Onze icônes pour Libre Xperia, en couleur dans les deux thèmes</h1>
     <p>Des pictogrammes simples et pleins, sans petits détails, sur des carrés arrondis à coins continus, des dégradés doux et un reflet de verre en haut à gauche. Tout est dessiné pour le projet : aucune forme ni couleur reprise d'Apple.</p>
-    <p class="mute">Le rendu sombre est celui par défaut, comme les apps. Le rendu teinté sert aux icônes à thème d'Android 13 et plus, et au style « Teinté » du launcher.</p>
+    <p class="mute">En thème sombre, seul le fond change : les icônes gardent leurs couleurs. Le rendu teinté ne sert qu'aux icônes à thème d'Android 13 et plus, si on l'active.</p>
     <div class="seg" role="group" aria-label="Rendu de l'aperçu">
-      <button data-m="dark" aria-pressed="true">Sombre</button>
-      <button data-m="light" aria-pressed="false">Clair</button>
+      <button data-m="dark" aria-pressed="true">Thème sombre</button>
+      <button data-m="light" aria-pressed="false">Thème clair</button>
       <button data-m="tinted" aria-pressed="false">Teinté</button>
     </div>
-    <div class="facts"><span><b>11</b> icônes</span><span><b>3</b> rendus chacune</span><span>Grille adaptative <b>108 dp</b>, zone sûre <b>66 dp</b></span><span>Vectoriel, aucun PNG</span></div>
+    <div class="facts"><span><b>11</b> icônes</span><span>Couleur dans les <b>2</b> thèmes</span><span>Grille adaptative <b>108 dp</b>, zone sûre <b>66 dp</b></span><span>Vectoriel, aucun PNG</span></div>
   </div>
   <div class="phone"><div class="screen dark" id="scr"><div class="island"></div><div class="time">9:41</div><div class="grid" id="home"></div><div class="dock" id="dock"></div></div></div>
 </div></section>
 
 <section class="band" style="padding-top:0"><div class="wrap">
   <h2>La planche</h2>
-  <p class="mute">Chaque icône dans ses trois rendus, sur fond clair puis noir. Faites défiler de côté sur téléphone.</p>
+  <p class="mute">Les mêmes icônes en couleur sur fond clair et sur fond noir, puis le rendu teinté. Faites défiler de côté sur téléphone.</p>
   <div class="sheet"><div class="rows" id="rows"></div></div>
 </div></section>
 
@@ -94,7 +94,7 @@ pre{background:var(--card);border:1px solid var(--line);border-radius:16px;paddi
   <h2>Dans le code</h2>
   <p>Les icônes vivent dans <code>:core:design</code>. Chaque app les référence dans son manifest, sans copier de fichier :</p>
   <pre>&lt;application android:icon="@mipmap/ic_libre_phone" android:roundIcon="@mipmap/ic_libre_phone" … /&gt;</pre>
-  <p>Dans l'interface Compose : <code>LibreAppIcon(LibreApp.Phone, size = 60.dp)</code> choisit tout seul le rendu clair ou sombre. Les calques sont générés par <code>tools/gen_icons.py</code>, qu'on relance après toute retouche.</p>
+  <p>Dans l'interface Compose : <code>LibreAppIcon(LibreApp.Phone, size = 60.dp)</code> affiche l'icône en couleur, quel que soit le thème. Les calques sont générés par <code>tools/gen_icons.py</code>, qu'on relance après toute retouche.</p>
 </div></section>
 
 <script>
@@ -114,7 +114,7 @@ const notes = {
   files:"Un dossier à onglet, avec la chemise de derrière en verre."
 };
 const ids = Object.keys(D);
-const ic = (id,m) => `<div class="ic">${D[id][m]}</div>`;
+const ic = (id,m) => `<div class="ic">${D[id][m==='dark'?'light':m]}</div>`;
 const scr = document.getElementById('scr');
 const home = ['weather','calendar','clock','files','contacts','calculator','settings','privacy','launcher'];
 const dock = ['phone','messages','contacts','files'];
@@ -128,11 +128,11 @@ document.querySelectorAll('.seg button').forEach(b=>b.addEventListener('click',(
   paint(b.dataset.m);
 }));
 paint('dark');
-const rows = [['light','l','Clair','fond coloré'],['dark','k','Sombre','par défaut'],['tinted','k','Teinté','icônes à thème']];
+const rows = [['light','l','Thème clair','couleur'],['light','k','Thème sombre','même couleur'],['tinted','k','Teinté','icônes à thème']];
 document.getElementById('rows').innerHTML =
   '<div></div>' + ids.map(i=>`<div class="names">${D[i].title}</div>`).join('') +
   rows.map(([m,c,t,s])=>`<div class="lab">${t}<small>${s}</small></div>` + ids.map(i=>`<div class="cell ${c}">${ic(i,m)}</div>`).join('')).join('');
-document.getElementById('cards').innerHTML = ids.map(i=>`<div class="card">${ic(i,'dark')}<div><h3>${D[i].title}</h3><p>${notes[i]}</p><p style="margin-top:6px"><code>@mipmap/ic_libre_${i}</code></p><div class="trio">${ic(i,'light')}${ic(i,'tinted')}</div></div></div>`).join('');
+document.getElementById('cards').innerHTML = ids.map(i=>`<div class="card">${ic(i,'light')}<div><h3>${D[i].title}</h3><p>${notes[i]}</p><p style="margin-top:6px"><code>@mipmap/ic_libre_${i}</code></p><div class="trio">${ic(i,'tinted')}</div></div></div>`).join('');
 }
 </script>
 </body>

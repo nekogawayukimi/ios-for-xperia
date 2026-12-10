@@ -6,12 +6,11 @@ pictogrammes pleins, reflets de verre), sans reprendre aucune icône Apple.
 Pour chaque app, dans :core:design :
   drawable/ic_app_<id>_bg.xml       fond clair (dégradé coloré + reflet)
   drawable/ic_app_<id>_fg.xml       pictogramme clair (blanc + accents)
-  drawable/ic_app_<id>_bg_dark.xml  fond sombre
-  drawable/ic_app_<id>_fg_dark.xml  pictogramme sombre (couleur de l'app)
   drawable/ic_app_<id>_mono.xml     calque monochrome (icônes à thème Android 13+)
   mipmap-anydpi/ic_libre_<id>.xml   icône adaptative prête à l'emploi (manifest)
 
-Et tools/icons/planche.html : la planche de présentation (clair, sombre, teinté).
+Les icônes restent en couleur en thème sombre (décision du 10/12) : seul le fond du
+système change. Et tools/icons/icons.json : les SVG de la planche (tools/icons/planche.tpl.html).
 
 Repère : grille adaptative 108 × 108, zone sûre = cercle de 66 de diamètre au centre.
 Les pictogrammes tiennent dans 30..78.
@@ -513,9 +512,7 @@ def main():
     for i in ICONS:
         files = {
             f"ic_app_{i}_bg.xml": avd_bg(i, False),
-            f"ic_app_{i}_bg_dark.xml": avd_bg(i, True),
             f"ic_app_{i}_fg.xml": avd_fg(i, "light"),
-            f"ic_app_{i}_fg_dark.xml": avd_fg(i, "dark"),
             f"ic_app_{i}_mono.xml": avd_fg(i, "mono"),
         }
         for name, text in files.items():
