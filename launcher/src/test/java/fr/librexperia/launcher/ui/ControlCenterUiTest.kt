@@ -26,8 +26,9 @@ import org.robolectric.annotation.GraphicsMode
 class ControlCenterUiTest {
     @get:Rule val compose = createComposeRule()
 
-    @Before fun reset() = runBlocking {
-        LibreLauncherApp.instance.settings.setControlCenter(ControlCenterLayout.DEFAULT)
+    // Méthode JUnit : elle doit renvoyer Unit (runBlocking renverrait les préférences écrites).
+    @Before fun reset() {
+        runBlocking { LibreLauncherApp.instance.settings.setControlCenter(ControlCenterLayout.DEFAULT) }
     }
 
     private fun show() {
