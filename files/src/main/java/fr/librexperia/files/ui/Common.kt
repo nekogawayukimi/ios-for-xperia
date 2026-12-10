@@ -55,14 +55,17 @@ import fr.librexperia.design.pressScaleEffect
 @Composable
 fun barGlass(): GlassStyle = if (Libre.colors.isDark) GlassStyle.dark() else GlassStyle.light()
 
-/** Espace réservé en bas des listes pour la barre d'onglets flottante. */
-val BottomBarSpace: Dp = 112.dp
+/** Hauteur de la barre d'actions de la sélection multiple, marge comprise (dessinée par l'écran, par-dessus la liste). */
+val SelectionBarSpace: Dp = 80.dp
 
-/** Fin de liste : laisse la place à la barre d'onglets et à la barre de navigation d'Android. */
+/**
+ * Fin de liste. Avec la barre d'onglets, le contenu s'arrête déjà au-dessus (LibreBottomBarLayout) :
+ * petite marge seulement. En sélection multiple, les onglets disparaissent et la barre d'actions
+ * flotte sur la liste : on lui laisse la place, barre de navigation d'Android comprise.
+ */
 @Composable
 fun BottomSpacer(extra: Dp = 0.dp) {
-    val nav = WindowInsets.navigationBars.asPaddingValues().calculateBottomPadding()
-    Spacer(Modifier.height(BottomBarSpace + nav + extra))
+    fr.librexperia.design.BottomBarSpacer(extra = 16.dp + extra, whenNoBar = SelectionBarSpace)
 }
 
 /** Nombre de colonnes de la grille selon la largeur (3 en portrait sur le Xperia 10 IV, plus en paysage). */

@@ -1,5 +1,7 @@
 package fr.librexperia.messages.ui
 
+import fr.librexperia.design.LibreBottomBarLayout
+import fr.librexperia.design.bottomBarClearance
 import androidx.compose.animation.AnimatedVisibility
 import androidx.compose.animation.animateColorAsState
 import androidx.compose.animation.core.animateFloatAsState
@@ -117,123 +119,127 @@ fun ConversationListScreen(
     val rest = visible.filterNot { it in pinned }
 
     Box(Modifier.fillMaxSize().background(Libre.colors.background)) {
-        LazyColumn(
-            state = listState,
-            modifier = Modifier.fillMaxSize(),
-            contentPadding = PaddingValues(bottom = 120.dp),
-        ) {
-            item(key = "top") {
-                Column(Modifier.windowInsetsPadding(WindowInsets.statusBars)) {
-                    Row(
-                        Modifier.fillMaxWidth().padding(horizontal = 16.dp, vertical = 6.dp),
-                        verticalAlignment = Alignment.CenterVertically,
-                    ) {
+        // Le contenu s'arrête au-dessus de la barre flottante (et du clavier) : rien ne passe dessous.
+        LibreBottomBarLayout(
+            bottomBar = {
+                // Barre flottante : recherche + nouveau message, ou actions du mode édition.
+                Row(
+                    Modifier
+                        .fillMaxWidth()
+                        .windowInsetsPadding(WindowInsets.navigationBars)
+                        .imePadding()
+                        .padding(horizontal = 16.dp, vertical = 10.dp),
+                    verticalAlignment = Alignment.CenterVertically,
+                    horizontalArrangement = Arrangement.spacedBy(10.dp),
+                ) {
+                    if (editing) {
                         GlassPillButton(
-                            if (editing) "OK" else "Modifier",
-                            onClick = { editing = !editing; selected = emptySet() },
+                            "Tout marquer comme lu",
+                            onClick = { actions.markRead(if (selected.isEmpty()) conversations.filter { it.unread }.map { it.threadId } else selected); selected = emptySet(); editing = false },
                             style = barGlass(),
-                            contentColor = if (editing) Libre.colors.accent else Libre.colors.textPrimary,
+                            contentColor = Libre.colors.accent,
                         )
                         Spacer(Modifier.weight(1f))
-                        Box {
-                            GlassCircleButton(MsgIcons.Filter, "Filtres", { filterMenu = true }, size = 38.dp, iconSize = 18.dp,
-                                tint = if (filter == ListFilter.All) Libre.colors.textPrimary else Libre.colors.accent)
-                            FilterMenu(filterMenu, filter, { filterMenu = false }, { actions.setFilter(it); filterMenu = false }, actions::settings, actions::openTrash)
-                        }
+                        GlassPillButton(
+                            "Supprimer",
+                            onClick = { if (selected.isNotEmpty()) confirmDelete = selected },
+                            style = barGlass(),
+                            contentColor = if (selected.isEmpty()) Libre.colors.textTertiary else Libre.colors.red,
+                        )
+                    } else {
+                        SearchField(
+                            value = query,
+                            onValueChange = { query = it },
+                            placeholder = "Rechercher",
+                            glassStyle = barGlass(),
+                            modifier = Modifier.weight(1f).height(48.dp),
+                        )
+                        GlassCircleButton(MsgIcons.Compose, "Nouveau message", actions::compose, size = 48.dp, tint = Libre.colors.accent, iconSize = 22.dp)
                     }
-                    Text(
-                        when (filter) {
-                            ListFilter.All -> "Messages"
-                            ListFilter.Known -> "Expéditeurs connus"
-                            ListFilter.Unknown -> "Expéditeurs inconnus"
-                            ListFilter.Unread -> "Non lus"
-                        },
-                        style = Libre.type.largeTitle,
-                        color = Libre.colors.textPrimary,
-                        modifier = Modifier.padding(start = 20.dp, top = 4.dp, bottom = 10.dp),
-                    )
                 }
-            }
-            if (!isDefaultApp) {
-                item(key = "default") { DefaultAppBanner(actions::requestDefault) }
-            }
-            if (pinned.isNotEmpty()) {
-                item(key = "pinned") { PinnedGrid(pinned, actions) }
-            }
-            if (loaded && visible.isEmpty() && searchHits.isEmpty()) {
-                item(key = "empty") {
-                    Text(
-                        if (q.isNotEmpty()) "Aucun résultat" else "Aucun message",
-                        style = Libre.type.body,
-                        color = Libre.colors.textSecondary,
-                        modifier = Modifier.fillMaxWidth().padding(top = 80.dp),
-                        textAlign = androidx.compose.ui.text.style.TextAlign.Center,
-                    )
-                }
-            }
-            if (rest.isNotEmpty()) {
-                item(key = "group-top") { Spacer(Modifier.height(2.dp)) }
-                items(rest, key = { it.threadId }) { c ->
-                    ConversationRow(
-                        conversation = c,
-                        editing = editing,
-                        checked = c.threadId in selected,
-                        isLast = c == rest.last(),
-                        isFirst = c == rest.first(),
-                        onClick = {
-                            if (editing) selected = if (c.threadId in selected) selected - c.threadId else selected + c.threadId
-                            else actions.open(c)
-                        },
-                        actions = actions,
-                        onDelete = { confirmDelete = setOf(c.threadId) },
-                        openRow = openRow,
-                        onOpenRow = { openRow = it },
-                        modifier = Modifier.animateItem(),
-                    )
-                }
-            }
-            if (q.isNotEmpty() && searchHits.isNotEmpty()) {
-                item(key = "hits-title") {
-                    Text("MESSAGES", style = Libre.type.sectionHeader, color = Libre.colors.textSecondary, modifier = Modifier.padding(start = 32.dp, top = 22.dp, bottom = 7.dp))
-                }
-                items(searchHits, key = { "hit-" + it.message.key }) { hit -> SearchHitRow(hit, q) { actions.openHit(hit) } }
-            }
-        }
-
-        // Barre flottante : recherche + nouveau message, ou actions du mode édition.
-        Row(
-            Modifier
-                .align(Alignment.BottomCenter)
-                .fillMaxWidth()
-                .windowInsetsPadding(WindowInsets.navigationBars)
-                .imePadding()
-                .padding(horizontal = 16.dp, vertical = 10.dp),
-            verticalAlignment = Alignment.CenterVertically,
-            horizontalArrangement = Arrangement.spacedBy(10.dp),
+            },
         ) {
-            if (editing) {
-                GlassPillButton(
-                    "Tout marquer comme lu",
-                    onClick = { actions.markRead(if (selected.isEmpty()) conversations.filter { it.unread }.map { it.threadId } else selected); selected = emptySet(); editing = false },
-                    style = barGlass(),
-                    contentColor = Libre.colors.accent,
-                )
-                Spacer(Modifier.weight(1f))
-                GlassPillButton(
-                    "Supprimer",
-                    onClick = { if (selected.isNotEmpty()) confirmDelete = selected },
-                    style = barGlass(),
-                    contentColor = if (selected.isEmpty()) Libre.colors.textTertiary else Libre.colors.red,
-                )
-            } else {
-                SearchField(
-                    value = query,
-                    onValueChange = { query = it },
-                    placeholder = "Rechercher",
-                    glassStyle = barGlass(),
-                    modifier = Modifier.weight(1f).height(48.dp),
-                )
-                GlassCircleButton(MsgIcons.Compose, "Nouveau message", actions::compose, size = 48.dp, tint = Libre.colors.accent, iconSize = 22.dp)
+            LazyColumn(
+                state = listState,
+                modifier = Modifier.fillMaxSize(),
+                contentPadding = PaddingValues(bottom = bottomBarClearance()),
+            ) {
+                item(key = "top") {
+                    Column(Modifier.windowInsetsPadding(WindowInsets.statusBars)) {
+                        Row(
+                            Modifier.fillMaxWidth().padding(horizontal = 16.dp, vertical = 6.dp),
+                            verticalAlignment = Alignment.CenterVertically,
+                        ) {
+                            GlassPillButton(
+                                if (editing) "OK" else "Modifier",
+                                onClick = { editing = !editing; selected = emptySet() },
+                                style = barGlass(),
+                                contentColor = if (editing) Libre.colors.accent else Libre.colors.textPrimary,
+                            )
+                            Spacer(Modifier.weight(1f))
+                            Box {
+                                GlassCircleButton(MsgIcons.Filter, "Filtres", { filterMenu = true }, size = 38.dp, iconSize = 18.dp,
+                                    tint = if (filter == ListFilter.All) Libre.colors.textPrimary else Libre.colors.accent)
+                                FilterMenu(filterMenu, filter, { filterMenu = false }, { actions.setFilter(it); filterMenu = false }, actions::settings, actions::openTrash)
+                            }
+                        }
+                        Text(
+                            when (filter) {
+                                ListFilter.All -> "Messages"
+                                ListFilter.Known -> "Expéditeurs connus"
+                                ListFilter.Unknown -> "Expéditeurs inconnus"
+                                ListFilter.Unread -> "Non lus"
+                            },
+                            style = Libre.type.largeTitle,
+                            color = Libre.colors.textPrimary,
+                            modifier = Modifier.padding(start = 20.dp, top = 4.dp, bottom = 10.dp),
+                        )
+                    }
+                }
+                if (!isDefaultApp) {
+                    item(key = "default") { DefaultAppBanner(actions::requestDefault) }
+                }
+                if (pinned.isNotEmpty()) {
+                    item(key = "pinned") { PinnedGrid(pinned, actions) }
+                }
+                if (loaded && visible.isEmpty() && searchHits.isEmpty()) {
+                    item(key = "empty") {
+                        Text(
+                            if (q.isNotEmpty()) "Aucun résultat" else "Aucun message",
+                            style = Libre.type.body,
+                            color = Libre.colors.textSecondary,
+                            modifier = Modifier.fillMaxWidth().padding(top = 80.dp),
+                            textAlign = androidx.compose.ui.text.style.TextAlign.Center,
+                        )
+                    }
+                }
+                if (rest.isNotEmpty()) {
+                    item(key = "group-top") { Spacer(Modifier.height(2.dp)) }
+                    items(rest, key = { it.threadId }) { c ->
+                        ConversationRow(
+                            conversation = c,
+                            editing = editing,
+                            checked = c.threadId in selected,
+                            isLast = c == rest.last(),
+                            isFirst = c == rest.first(),
+                            onClick = {
+                                if (editing) selected = if (c.threadId in selected) selected - c.threadId else selected + c.threadId
+                                else actions.open(c)
+                            },
+                            actions = actions,
+                            onDelete = { confirmDelete = setOf(c.threadId) },
+                            openRow = openRow,
+                            onOpenRow = { openRow = it },
+                            modifier = Modifier.animateItem(),
+                        )
+                    }
+                }
+                if (q.isNotEmpty() && searchHits.isNotEmpty()) {
+                    item(key = "hits-title") {
+                        Text("MESSAGES", style = Libre.type.sectionHeader, color = Libre.colors.textSecondary, modifier = Modifier.padding(start = 32.dp, top = 22.dp, bottom = 7.dp))
+                    }
+                    items(searchHits, key = { "hit-" + it.message.key }) { hit -> SearchHitRow(hit, q) { actions.openHit(hit) } }
+                }
             }
         }
 

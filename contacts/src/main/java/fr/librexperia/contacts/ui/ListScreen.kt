@@ -1,5 +1,7 @@
 package fr.librexperia.contacts.ui
 
+import fr.librexperia.design.LibreBottomBarLayout
+import fr.librexperia.design.bottomBarClearance
 import android.widget.Toast
 import androidx.compose.animation.AnimatedVisibility
 import androidx.compose.animation.fadeIn
@@ -141,7 +143,6 @@ fun ContactListScreen(
     val allVisibleIds = remember(list.sections) { list.sections.flatMap { s -> s.contacts.map { it.id } } }
 
     val collapsed by remember { derivedStateOf { listState.firstVisibleItemIndex > 0 || listState.firstVisibleItemScrollOffset > 60 } }
-    val navBottom = WindowInsets.navigationBars.asPaddingValues().calculateBottomPadding()
     val title = filter.title()
 
     fun share(ids: Set<Long>) {
@@ -166,160 +167,196 @@ fun ContactListScreen(
     }
 
     Box(Modifier.fillMaxSize().background(Libre.colors.background)) {
-        LazyColumn(
-            state = listState,
-            modifier = Modifier.fillMaxSize().imePadding(),
-            contentPadding = PaddingValues(
-                start = 16.dp,
-                end = 28.dp,
-                top = WindowInsets.statusBars.asPaddingValues().calculateTopPadding() + 8.dp,
-                bottom = navBottom + if (selecting) 96.dp else 24.dp,
-            ),
-        ) {
-            item(key = "title") {
-                Column(Modifier.fillMaxWidth().padding(bottom = 10.dp)) {
+        // La liste s'arrête au-dessus de la barre de sélection (et du clavier) : rien ne passe dessous.
+        LibreBottomBarLayout(
+            modifier = Modifier.imePadding(),
+            bottomBar = {
+                // Barre d'actions du mode sélection.
+                AnimatedVisibility(
+                    selecting,
+                    enter = slideInVertically { it } + fadeIn(),
+                    exit = slideOutVertically { it } + fadeOut(),
+                ) {
+                    val ids = selection.orEmpty()
                     Row(
-                        Modifier.fillMaxWidth().height(48.dp),
+                        Modifier
+                            .navigationBarsPadding()
+                            .padding(horizontal = 16.dp, vertical = 12.dp)
+                            .fillMaxWidth()
+                            .glass(RoundedCornerShape(28.dp), appGlass())
+                            .padding(horizontal = 8.dp, vertical = 6.dp),
+                        horizontalArrangement = Arrangement.SpaceEvenly,
+                    ) {
+                        BarAction(LibreIcons.Share, "Partager", ids.isNotEmpty()) { share(ids) }
+                        BarAction(LibreIcons.Grid, "Ajouter à une liste", ids.isNotEmpty() && groups.isNotEmpty()) { addToList = ids }
+                        BarAction(LibreIcons.Star, "Favoris", ids.isNotEmpty()) {
+                            scope.launch {
+                                val all = vm.contacts.value.orEmpty().filter { it.id in ids }
+                                val star = all.any { !it.starred }
+                                all.forEach { vm.repository.setStarred(ContactRef(it.id, it.lookupKey), star) }
+                                selection = null
+                            }
+                        }
+                        BarAction(LibreIcons.Trash, "Supprimer", ids.isNotEmpty(), Libre.colors.red) { confirmDelete(ids, null) }
+                    }
+                }
+            },
+        ) {
+            LazyColumn(
+                state = listState,
+                modifier = Modifier.fillMaxSize(),
+                contentPadding = PaddingValues(
+                    start = 16.dp,
+                    end = 28.dp,
+                    top = WindowInsets.statusBars.asPaddingValues().calculateTopPadding() + 8.dp,
+                    bottom = bottomBarClearance(extra = 24.dp),
+                ),
+            ) {
+                item(key = "title") {
+                    Column(Modifier.fillMaxWidth().padding(bottom = 10.dp)) {
+                        Row(
+                            Modifier.fillMaxWidth().height(48.dp),
+                            verticalAlignment = Alignment.CenterVertically,
+                            horizontalArrangement = Arrangement.spacedBy(10.dp),
+                        ) {
+                            if (selecting) {
+                                GlassTextButton("Annuler", { selection = null })
+                                Spacer(Modifier.weight(1f))
+                                GlassTextButton(
+                                    if (selection!!.size == allVisibleIds.size && allVisibleIds.isNotEmpty()) "Tout désélectionner" else "Tout sélectionner",
+                                    {
+                                        selection = if (selection!!.size == allVisibleIds.size) emptySet() else allVisibleIds.toSet()
+                                    },
+                                )
+                            } else {
+                                GlassTextButton("Listes", onLists)
+                                Spacer(Modifier.weight(1f))
+                                GlassCircleButton(LibreIcons.Gear, "Réglages", onSettings)
+                                GlassCircleButton(LibreIcons.Plus, "Nouveau contact", onNew)
+                            }
+                        }
+                        Text(
+                            if (selecting) {
+                                val n = selection!!.size
+                                if (n == 0) "Sélectionner" else if (n == 1) "1 sélectionné" else "$n sélectionnés"
+                            } else {
+                                title
+                            },
+                            style = Libre.type.largeTitle.copy(fontWeight = FontWeight.ExtraBold),
+                            color = Libre.colors.textPrimary,
+                            maxLines = 1,
+                            overflow = TextOverflow.Ellipsis,
+                            modifier = Modifier.padding(top = 6.dp, start = 4.dp),
+                        )
+                    }
+                }
+                item(key = "search") {
+                    Row(
+                        Modifier.fillMaxWidth().padding(bottom = 12.dp),
                         verticalAlignment = Alignment.CenterVertically,
                         horizontalArrangement = Arrangement.spacedBy(10.dp),
                     ) {
-                        if (selecting) {
-                            GlassTextButton("Annuler", { selection = null })
-                            Spacer(Modifier.weight(1f))
-                            GlassTextButton(
-                                if (selection!!.size == allVisibleIds.size && allVisibleIds.isNotEmpty()) "Tout désélectionner" else "Tout sélectionner",
-                                {
-                                    selection = if (selection!!.size == allVisibleIds.size) emptySet() else allVisibleIds.toSet()
-                                },
-                            )
-                        } else {
-                            GlassTextButton("Listes", onLists)
-                            Spacer(Modifier.weight(1f))
-                            GlassCircleButton(LibreIcons.Gear, "Réglages", onSettings)
-                            GlassCircleButton(LibreIcons.Plus, "Nouveau contact", onNew)
-                        }
-                    }
-                    Text(
-                        if (selecting) {
-                            val n = selection!!.size
-                            if (n == 0) "Sélectionner" else if (n == 1) "1 sélectionné" else "$n sélectionnés"
-                        } else {
-                            title
-                        },
-                        style = Libre.type.largeTitle.copy(fontWeight = FontWeight.ExtraBold),
-                        color = Libre.colors.textPrimary,
-                        maxLines = 1,
-                        overflow = TextOverflow.Ellipsis,
-                        modifier = Modifier.padding(top = 6.dp, start = 4.dp),
-                    )
-                }
-            }
-            item(key = "search") {
-                Row(
-                    Modifier.fillMaxWidth().padding(bottom = 12.dp),
-                    verticalAlignment = Alignment.CenterVertically,
-                    horizontalArrangement = Arrangement.spacedBy(10.dp),
-                ) {
-                    SearchField(
-                        value = query,
-                        onValueChange = { vm.query.value = it },
-                        placeholder = "Rechercher",
-                        modifier = Modifier.weight(1f).onFocusChanged { searchFocused = it.isFocused },
-                    )
-                    if (searchFocused || query.isNotEmpty()) {
-                        Text(
-                            "Annuler",
-                            style = Libre.type.body,
-                            color = Libre.colors.accent,
-                            modifier = Modifier
-                                .clickable(role = Role.Button) {
-                                    vm.query.value = ""
-                                    focusManager.clearFocus()
-                                }
-                                .padding(vertical = 10.dp, horizontal = 4.dp),
+                        SearchField(
+                            value = query,
+                            onValueChange = { vm.query.value = it },
+                            placeholder = "Rechercher",
+                            modifier = Modifier.weight(1f).onFocusChanged { searchFocused = it.isFocused },
                         )
-                    }
-                }
-            }
-            if (showMe) {
-                item(key = "me") {
-                    MyCardRow(profile) { onOpenProfile(profile?.let { ContactRef(it.id, it.lookupKey, true) }) }
-                }
-            }
-            if (showDupBanner) {
-                item(key = "dups") {
-                    Row(
-                        Modifier
-                            .fillMaxWidth()
-                            .padding(top = 10.dp)
-                            .clip(RoundedCornerShape(18.dp))
-                            .background(Libre.colors.cell)
-                            .clickable(role = Role.Button, onClick = onDuplicates)
-                            .heightIn(min = 52.dp)
-                            .padding(horizontal = 16.dp, vertical = 10.dp),
-                        verticalAlignment = Alignment.CenterVertically,
-                        horizontalArrangement = Arrangement.spacedBy(12.dp),
-                    ) {
-                        Icon(LibreIcons.Person, contentDescription = null, tint = Libre.colors.accent, modifier = Modifier.size(22.dp))
-                        Column(Modifier.weight(1f)) {
+                        if (searchFocused || query.isNotEmpty()) {
                             Text(
-                                if (duplicates.size > 1) "${duplicates.size} doublons possibles" else "1 doublon possible",
-                                style = Libre.type.bodyStrong,
-                                color = Libre.colors.textPrimary,
+                                "Annuler",
+                                style = Libre.type.body,
+                                color = Libre.colors.accent,
+                                modifier = Modifier
+                                    .clickable(role = Role.Button) {
+                                        vm.query.value = ""
+                                        focusManager.clearFocus()
+                                    }
+                                    .padding(vertical = 10.dp, horizontal = 4.dp),
                             )
-                            Text("Voir et fusionner les fiches en double", style = Libre.type.footnote, color = Libre.colors.textSecondary)
                         }
-                        Icon(LibreIcons.ChevronRight, contentDescription = null, tint = Libre.colors.textTertiary, modifier = Modifier.size(16.dp))
                     }
                 }
-            }
-            list.sections.forEach { section ->
-                item(key = "h_${section.letter}") { Caps(section.letter) }
-                section.contacts.forEachIndexed { i, c ->
-                    item(key = c.id) {
-                        ContactRow(
-                            contact = c,
-                            order = prefs.displayOrder,
-                            first = i == 0,
-                            last = i == section.contacts.lastIndex,
-                            selected = selection?.contains(c.id),
-                            onClick = {
-                                val sel = selection
-                                if (sel != null) selection = if (c.id in sel) sel - c.id else sel + c.id
-                                else onOpen(ContactRef(c.id, c.lookupKey))
-                            },
-                            onLongClick = { if (!selecting) menuFor = c },
-                        )
+                if (showMe) {
+                    item(key = "me") {
+                        MyCardRow(profile) { onOpenProfile(profile?.let { ContactRef(it.id, it.lookupKey, true) }) }
                     }
                 }
-            }
-            item(key = "footer") {
-                when {
-                    !list.loaded -> Unit
-                    list.total == 0 && filter == ListFilter.All -> EmptyState(onNew, onImport)
-                    list.total == 0 -> Text(
-                        "Aucun contact dans cette liste",
-                        style = Libre.type.body,
-                        color = Libre.colors.textSecondary,
-                        textAlign = TextAlign.Center,
-                        modifier = Modifier.fillMaxWidth().padding(top = 40.dp),
-                    )
-                    query.isNotBlank() && list.sections.isEmpty() -> Text(
-                        "Aucun résultat pour « ${query.trim()} »",
-                        style = Libre.type.body,
-                        color = Libre.colors.textSecondary,
-                        textAlign = TextAlign.Center,
-                        modifier = Modifier.fillMaxWidth().padding(top = 40.dp),
-                    )
-                    else -> {
-                        val n = list.sections.sumOf { it.contacts.size }
-                        Text(
-                            if (n > 1) "$n contacts" else "$n contact",
-                            style = Libre.type.footnote,
+                if (showDupBanner) {
+                    item(key = "dups") {
+                        Row(
+                            Modifier
+                                .fillMaxWidth()
+                                .padding(top = 10.dp)
+                                .clip(RoundedCornerShape(18.dp))
+                                .background(Libre.colors.cell)
+                                .clickable(role = Role.Button, onClick = onDuplicates)
+                                .heightIn(min = 52.dp)
+                                .padding(horizontal = 16.dp, vertical = 10.dp),
+                            verticalAlignment = Alignment.CenterVertically,
+                            horizontalArrangement = Arrangement.spacedBy(12.dp),
+                        ) {
+                            Icon(LibreIcons.Person, contentDescription = null, tint = Libre.colors.accent, modifier = Modifier.size(22.dp))
+                            Column(Modifier.weight(1f)) {
+                                Text(
+                                    if (duplicates.size > 1) "${duplicates.size} doublons possibles" else "1 doublon possible",
+                                    style = Libre.type.bodyStrong,
+                                    color = Libre.colors.textPrimary,
+                                )
+                                Text("Voir et fusionner les fiches en double", style = Libre.type.footnote, color = Libre.colors.textSecondary)
+                            }
+                            Icon(LibreIcons.ChevronRight, contentDescription = null, tint = Libre.colors.textTertiary, modifier = Modifier.size(16.dp))
+                        }
+                    }
+                }
+                list.sections.forEach { section ->
+                    item(key = "h_${section.letter}") { Caps(section.letter) }
+                    section.contacts.forEachIndexed { i, c ->
+                        item(key = c.id) {
+                            ContactRow(
+                                contact = c,
+                                order = prefs.displayOrder,
+                                first = i == 0,
+                                last = i == section.contacts.lastIndex,
+                                selected = selection?.contains(c.id),
+                                onClick = {
+                                    val sel = selection
+                                    if (sel != null) selection = if (c.id in sel) sel - c.id else sel + c.id
+                                    else onOpen(ContactRef(c.id, c.lookupKey))
+                                },
+                                onLongClick = { if (!selecting) menuFor = c },
+                            )
+                        }
+                    }
+                }
+                item(key = "footer") {
+                    when {
+                        !list.loaded -> Unit
+                        list.total == 0 && filter == ListFilter.All -> EmptyState(onNew, onImport)
+                        list.total == 0 -> Text(
+                            "Aucun contact dans cette liste",
+                            style = Libre.type.body,
                             color = Libre.colors.textSecondary,
                             textAlign = TextAlign.Center,
-                            modifier = Modifier.fillMaxWidth().padding(top = 18.dp),
+                            modifier = Modifier.fillMaxWidth().padding(top = 40.dp),
                         )
+                        query.isNotBlank() && list.sections.isEmpty() -> Text(
+                            "Aucun résultat pour « ${query.trim()} »",
+                            style = Libre.type.body,
+                            color = Libre.colors.textSecondary,
+                            textAlign = TextAlign.Center,
+                            modifier = Modifier.fillMaxWidth().padding(top = 40.dp),
+                        )
+                        else -> {
+                            val n = list.sections.sumOf { it.contacts.size }
+                            Text(
+                                if (n > 1) "$n contacts" else "$n contact",
+                                style = Libre.type.footnote,
+                                color = Libre.colors.textSecondary,
+                                textAlign = TextAlign.Center,
+                                modifier = Modifier.fillMaxWidth().padding(top = 18.dp),
+                            )
+                        }
                     }
                 }
             }
@@ -356,36 +393,6 @@ fun ContactListScreen(
             )
         }
 
-        // Barre d'actions du mode sélection.
-        AnimatedVisibility(
-            selecting,
-            enter = slideInVertically { it } + fadeIn(),
-            exit = slideOutVertically { it } + fadeOut(),
-            modifier = Modifier.align(Alignment.BottomCenter),
-        ) {
-            val ids = selection.orEmpty()
-            Row(
-                Modifier
-                    .navigationBarsPadding()
-                    .padding(horizontal = 16.dp, vertical = 12.dp)
-                    .fillMaxWidth()
-                    .glass(RoundedCornerShape(28.dp), appGlass())
-                    .padding(horizontal = 8.dp, vertical = 6.dp),
-                horizontalArrangement = Arrangement.SpaceEvenly,
-            ) {
-                BarAction(LibreIcons.Share, "Partager", ids.isNotEmpty()) { share(ids) }
-                BarAction(LibreIcons.Grid, "Ajouter à une liste", ids.isNotEmpty() && groups.isNotEmpty()) { addToList = ids }
-                BarAction(LibreIcons.Star, "Favoris", ids.isNotEmpty()) {
-                    scope.launch {
-                        val all = vm.contacts.value.orEmpty().filter { it.id in ids }
-                        val star = all.any { !it.starred }
-                        all.forEach { vm.repository.setStarred(ContactRef(it.id, it.lookupKey), star) }
-                        selection = null
-                    }
-                }
-                BarAction(LibreIcons.Trash, "Supprimer", ids.isNotEmpty(), Libre.colors.red) { confirmDelete(ids, null) }
-            }
-        }
     }
 
     menuFor?.let { c ->

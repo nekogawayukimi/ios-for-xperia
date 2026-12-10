@@ -253,12 +253,9 @@ fun SwipeToDelete(key: Any, enabled: Boolean = true, onDelete: () -> Unit, conte
     }
 }
 
-/** Marge basse des listes : barre d'onglets flottante + barre de navigation du système. */
+/** Marge basse des listes : le contenu s'arrête déjà au-dessus de la barre d'onglets (LibreBottomBarLayout). */
 @Composable
-fun tabBarClearance(): Dp =
-    TabBarHeight + WindowInsets.navigationBars.asPaddingValues().calculateBottomPadding()
-
-private val TabBarHeight = 92.dp
+fun tabBarClearance(): Dp = fr.librexperia.design.bottomBarClearance()
 
 /** Feuille qui monte du bas et couvre presque tout l'écran (création, réglages…). */
 @OptIn(ExperimentalAnimationApi::class)

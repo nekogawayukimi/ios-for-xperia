@@ -1,5 +1,6 @@
 package fr.librexperia.files.ui
 
+import fr.librexperia.design.LibreBottomBarLayout
 import androidx.activity.compose.BackHandler
 import androidx.compose.animation.AnimatedContent
 import androidx.compose.animation.AnimatedVisibility
@@ -80,6 +81,10 @@ fun FilesRoot(vm: FilesViewModel, prefs: FilesPrefsSnapshot, themeMode: ThemeMod
     BackHandler(enabled = vm.preview != null || stack.size > 1) { vm.back() }
 
     Box(Modifier.fillMaxSize().background(Libre.colors.background).windowInsetsPadding(WindowInsets.safeDrawing.only(WindowInsetsSides.Horizontal))) {
+        val clip = vm.clip
+        // Le contenu s'arrête au-dessus des barres du bas (presse-papiers, choix, onglets) : rien ne passe dessous.
+        // Quand la sélection masque les onglets, sa barre est dessinée par l'écran (voir BottomSpacer).
+        LibreBottomBarLayout(bottomBar = { FilesBottomBars(vm, clip, route, tab) }) {
         AnimatedContent(
             targetState = Triple(tab, stack.size, route),
             transitionSpec = {
@@ -105,57 +110,6 @@ fun FilesRoot(vm: FilesViewModel, prefs: FilesPrefsSnapshot, themeMode: ThemeMod
                 Route.Trash -> TrashScreen(vm, backLabel) { vm.back() }
             }
         }
-
-        val clip = vm.clip
-        Column(Modifier.align(Alignment.BottomCenter).windowInsetsPadding(WindowInsets.navigationBars).padding(bottom = 16.dp)) {
-            AnimatedVisibility(clip != null && !vm.hideTabBar, enter = slideInVertically { it } + fadeIn(), exit = slideOutVertically { it } + fadeOut()) {
-                if (clip != null) {
-                    val folder = (route as? Route.Folder)?.path
-                    Row(
-                        Modifier.padding(horizontal = 12.dp).padding(bottom = 10.dp).fillMaxWidth()
-                            .glass(RoundedCornerShape(22.dp), barGlass()).padding(start = 16.dp, end = 6.dp, top = 6.dp, bottom = 6.dp),
-                        verticalAlignment = Alignment.CenterVertically,
-                        horizontalArrangement = Arrangement.spacedBy(8.dp),
-                    ) {
-                        Icon(if (clip.cut) FilesIcons.Cut else FilesIcons.Copy, contentDescription = null, tint = Libre.colors.textSecondary, modifier = Modifier.size(18.dp))
-                        Text(
-                            (if (clip.cut) "À déplacer : " else "À copier : ") + Formats.itemCount(clip.paths.size),
-                            style = Libre.type.footnote, color = Libre.colors.textPrimary, modifier = Modifier.weight(1f), maxLines = 1,
-                        )
-                        Text(
-                            "Annuler", style = Libre.type.footnote, color = Libre.colors.textSecondary,
-                            modifier = Modifier.clip(RoundedCornerShape(14.dp)).clickable(role = Role.Button) { vm.clip = null }.padding(horizontal = 10.dp, vertical = 8.dp),
-                        )
-                        Text(
-                            "Coller ici", style = Libre.type.footnote.copy(fontWeight = FontWeight.SemiBold),
-                            color = if (folder != null) androidx.compose.ui.graphics.Color.White else Libre.colors.textTertiary,
-                            modifier = Modifier.clip(RoundedCornerShape(14.dp))
-                                .background(if (folder != null) Libre.colors.accent else Libre.colors.fill)
-                                .clickable(enabled = folder != null, role = Role.Button) { folder?.let { vm.paste(File(it)) } }
-                                .padding(horizontal = 12.dp, vertical = 8.dp),
-                        )
-                    }
-                }
-            }
-            if (vm.pick != null && !vm.hideTabBar) {
-                Row(
-                    Modifier.padding(horizontal = 12.dp).padding(bottom = 10.dp).fillMaxWidth()
-                        .glass(RoundedCornerShape(22.dp), barGlass()).padding(start = 16.dp, end = 6.dp, top = 6.dp, bottom = 6.dp),
-                    verticalAlignment = Alignment.CenterVertically,
-                ) {
-                    Text(
-                        if (vm.pick?.multiple == true) "Touchez un fichier pour le choisir, ou maintenez pour en choisir plusieurs." else "Touchez un fichier pour le choisir.",
-                        style = Libre.type.footnote, color = Libre.colors.textPrimary, modifier = Modifier.weight(1f),
-                    )
-                    Text(
-                        "Annuler", style = Libre.type.footnote.copy(fontWeight = FontWeight.SemiBold), color = Libre.colors.accent,
-                        modifier = Modifier.clip(RoundedCornerShape(14.dp)).clickable(role = Role.Button) { vm.onPickCancelled?.invoke() }.padding(horizontal = 12.dp, vertical = 12.dp),
-                    )
-                }
-            }
-            AnimatedVisibility(!vm.hideTabBar, enter = fadeIn(), exit = fadeOut()) {
-                TabBar(tab) { vm.selectTab(it) }
-            }
         }
 
         AnimatedVisibility(
@@ -171,6 +125,63 @@ fun FilesRoot(vm: FilesViewModel, prefs: FilesPrefsSnapshot, themeMode: ThemeMod
         }
 
         vm.busy?.let { BusyOverlay(it) }
+    }
+}
+
+/** Barres du bas empilées : presse-papiers, mode choix, onglets. */
+@Composable
+private fun FilesBottomBars(vm: FilesViewModel, clip: fr.librexperia.files.Clip?, route: Route, tab: Tab) {
+    // Sélection multiple : l'écran affiche sa propre barre d'actions à la place, le contenu prend toute la hauteur.
+    if (vm.hideTabBar) return
+    Column(Modifier.windowInsetsPadding(WindowInsets.navigationBars).padding(bottom = 16.dp)) {
+        AnimatedVisibility(clip != null && !vm.hideTabBar, enter = slideInVertically { it } + fadeIn(), exit = slideOutVertically { it } + fadeOut()) {
+            if (clip != null) {
+                val folder = (route as? Route.Folder)?.path
+                Row(
+                    Modifier.padding(horizontal = 12.dp).padding(bottom = 10.dp).fillMaxWidth()
+                        .glass(RoundedCornerShape(22.dp), barGlass()).padding(start = 16.dp, end = 6.dp, top = 6.dp, bottom = 6.dp),
+                    verticalAlignment = Alignment.CenterVertically,
+                    horizontalArrangement = Arrangement.spacedBy(8.dp),
+                ) {
+                    Icon(if (clip.cut) FilesIcons.Cut else FilesIcons.Copy, contentDescription = null, tint = Libre.colors.textSecondary, modifier = Modifier.size(18.dp))
+                    Text(
+                        (if (clip.cut) "À déplacer : " else "À copier : ") + Formats.itemCount(clip.paths.size),
+                        style = Libre.type.footnote, color = Libre.colors.textPrimary, modifier = Modifier.weight(1f), maxLines = 1,
+                    )
+                    Text(
+                        "Annuler", style = Libre.type.footnote, color = Libre.colors.textSecondary,
+                        modifier = Modifier.clip(RoundedCornerShape(14.dp)).clickable(role = Role.Button) { vm.clip = null }.padding(horizontal = 10.dp, vertical = 8.dp),
+                    )
+                    Text(
+                        "Coller ici", style = Libre.type.footnote.copy(fontWeight = FontWeight.SemiBold),
+                        color = if (folder != null) androidx.compose.ui.graphics.Color.White else Libre.colors.textTertiary,
+                        modifier = Modifier.clip(RoundedCornerShape(14.dp))
+                            .background(if (folder != null) Libre.colors.accent else Libre.colors.fill)
+                            .clickable(enabled = folder != null, role = Role.Button) { folder?.let { vm.paste(File(it)) } }
+                            .padding(horizontal = 12.dp, vertical = 8.dp),
+                    )
+                }
+            }
+        }
+        if (vm.pick != null && !vm.hideTabBar) {
+            Row(
+                Modifier.padding(horizontal = 12.dp).padding(bottom = 10.dp).fillMaxWidth()
+                    .glass(RoundedCornerShape(22.dp), barGlass()).padding(start = 16.dp, end = 6.dp, top = 6.dp, bottom = 6.dp),
+                verticalAlignment = Alignment.CenterVertically,
+            ) {
+                Text(
+                    if (vm.pick?.multiple == true) "Touchez un fichier pour le choisir, ou maintenez pour en choisir plusieurs." else "Touchez un fichier pour le choisir.",
+                    style = Libre.type.footnote, color = Libre.colors.textPrimary, modifier = Modifier.weight(1f),
+                )
+                Text(
+                    "Annuler", style = Libre.type.footnote.copy(fontWeight = FontWeight.SemiBold), color = Libre.colors.accent,
+                    modifier = Modifier.clip(RoundedCornerShape(14.dp)).clickable(role = Role.Button) { vm.onPickCancelled?.invoke() }.padding(horizontal = 12.dp, vertical = 12.dp),
+                )
+            }
+        }
+        AnimatedVisibility(!vm.hideTabBar, enter = fadeIn(), exit = fadeOut()) {
+            TabBar(tab) { vm.selectTab(it) }
+        }
     }
 }
 
