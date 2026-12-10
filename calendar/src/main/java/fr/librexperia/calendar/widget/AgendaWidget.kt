@@ -64,7 +64,7 @@ private data class WidgetData(
     val theme: ThemeMode,
 )
 
-private class Palette(theme: ThemeMode) {
+private class Palette(private val theme: ThemeMode) {
     private fun pick(dark: Color, light: Color): ColorProvider = when (theme) {
         ThemeMode.Dark -> ColorProvider(dark)
         ThemeMode.Light -> ColorProvider(light)
