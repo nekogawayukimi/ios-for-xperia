@@ -269,7 +269,8 @@ fun SettingsScreen(prefs: LauncherPrefs, onBack: () -> Unit) {
             CellRow("Balayer au centre ↓", value = prefs.swipeCenter.label, showChevron = true, onClick = { gestureDialog = "center" })
             CellRow("Coin haut droit ↓", value = prefs.swipeRight.label, showChevron = true, onClick = { gestureDialog = "right" })
             CellRow("Coin haut gauche ↓", value = prefs.swipeLeft.label, showChevron = true, onClick = { gestureDialog = "left" })
-            CellRow("Pincer", value = "Réglages", showDivider = false)
+            CellRow("Pincer", value = "Réglages")
+            CellRow("Balayer vers le haut", value = "Apps récentes", showDivider = false)
         }
 
         SectionHeader("Recherche")
@@ -304,6 +305,9 @@ fun SettingsScreen(prefs: LauncherPrefs, onBack: () -> Unit) {
         SectionHeader("Autorisations")
         CellGroup {
             CellRow("Accès aux notifications", value = yesNo(Permissions.hasNotificationAccess(context)), showChevron = true, onClick = { open(Permissions.notificationAccess()) })
+            CellRow("Données d'utilisation", subtitle = "Écran « Apps récentes » et suggestions", value = yesNo(Permissions.hasUsageAccess(context)), showChevron = true, onClick = {
+                open(Intent(Settings.ACTION_USAGE_ACCESS_SETTINGS))
+            })
             CellRow("Affichage par-dessus les autres apps", value = yesNo(Permissions.canDrawOverlays(context)), showChevron = true, onClick = { open(Permissions.overlay(context)) })
             CellRow("Modifier les paramètres système", subtitle = "Luminosité depuis le centre de contrôle", value = yesNo(Settings.System.canWrite(context)), showChevron = true, onClick = {
                 open(Intent(Settings.ACTION_MANAGE_WRITE_SETTINGS, android.net.Uri.parse("package:${context.packageName}")))

@@ -88,6 +88,8 @@ import fr.librexperia.launcher.data.LayoutOps
 import fr.librexperia.launcher.data.SwipeAction
 import fr.librexperia.launcher.notifications.NotificationRepository
 import kotlinx.coroutines.delay
+import kotlinx.coroutines.withContext
+import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.flow.SharedFlow
 import kotlinx.coroutines.launch
 import kotlin.math.abs
@@ -127,6 +129,28 @@ fun HomeScreen(
     val badges by NotificationRepository.badges.collectAsState()
     val wallpaper by app.wallpapers.state.collectAsState()
     LaunchedEffect(prefs.wallpaper) { app.wallpapers.load(prefs.wallpaper) }
+
+    // App désinstallée : ses widgets sont retirés proprement (et libérés auprès d'Android).
+    LaunchedEffect(apps) {
+        val gone = withContext(Dispatchers.IO) {
+            val pm = context.packageManager
+            layout.pages.flatten().filterIsInstance<HomeItem.Widget>().plus(layout.today).filter { w ->
+                val pkg = android.content.ComponentName.unflattenFromString(w.provider)?.packageName ?: return@filter false
+                // Retiré seulement si Android ne connaît plus ni le widget ni son app.
+                app.widgets.info(w.appWidgetId) == null && runCatching { pm.getPackageInfo(pkg, 0) }.isFailure
+            }
+        }
+        if (gone.isNotEmpty()) {
+            val ids = gone.map { it.id }.toSet()
+            app.layout.update { l ->
+                LayoutOps.normalize(
+                    l.copy(pages = l.pages.map { p -> p.filterNot { it.id in ids } }, today = l.today.filterNot { it.id in ids }),
+                    prefs.columns, prefs.rows,
+                )
+            }
+            gone.forEach { app.widgets.delete(it.appWidgetId) }
+        }
+    }
 
     // Changement de colonnes ou de rangées : tout est remis dans la grille.
     LaunchedEffect(prefs.columns, prefs.rows) { app.layout.update { LayoutOps.normalize(it, prefs.columns, prefs.rows) } }
@@ -393,13 +417,32 @@ fun HomeScreen(
                 vibrate()
                 val lp = LongPressInfo(item, inDock, page, bounds, grab)
                 longPress = lp
-                if (state.editMode) startDrag(lp)
+                if (state.editMode && page == TODAY_PAGE) {
+                    state.todayDragId = item.id
+                    state.todayDragOffset = 0f
+                } else if (state.editMode) startDrag(lp)
                 else state.contextMenu = ContextMenuRequest(item, bounds, inDock, fromToday = page == TODAY_PAGE)
             },
             onDrag = { delta ->
                 val lp = longPress
                 val d = state.drag
-                if (d != null) {
+                val todayId = state.todayDragId
+                if (todayId != null) {
+                    // Réordonner les widgets d'« Aujourd'hui » : échange avec le voisin à mi-hauteur.
+                    state.todayDragOffset += delta.y
+                    val list = layout.today
+                    val i = list.indexOfFirst { it.id == todayId }
+                    val h = (state.iconBounds[todayId]?.height ?: 300f) + with(density) { 14.dp.toPx() }
+                    if (i >= 0) {
+                        if (state.todayDragOffset > h / 2 && i < list.size - 1) {
+                            app.layout.update { l -> l.copy(today = l.today.toMutableList().apply { add(i + 1, removeAt(i)) }) }
+                            state.todayDragOffset -= h
+                        } else if (state.todayDragOffset < -h / 2 && i > 0) {
+                            app.layout.update { l -> l.copy(today = l.today.toMutableList().apply { add(i - 1, removeAt(i)) }) }
+                            state.todayDragOffset += h
+                        }
+                    }
+                } else if (d != null) {
                     d.finger += delta
                     updateTargets()
                 } else if (lp != null && (lp.page >= 0 || lp.inDock)) {
@@ -412,6 +455,8 @@ fun HomeScreen(
                 }
             },
             onDragEnd = {
+                state.todayDragId = null
+                state.todayDragOffset = 0f
                 if (state.drag != null) commitDrag()
                 longPress = null
             },
@@ -425,6 +470,8 @@ fun HomeScreen(
     val touchSlop = LocalViewConfiguration.current.touchSlop
     val pullDistance = with(density) { 280.dp.toPx() }
     val cornerHeight = with(density) { 160.dp.toPx() }
+    // Bas de l'écran (dock et geste système) exclu du balayage vers les apps récentes.
+    val recentsDeadZone = with(density) { 190.dp.toPx() }
     fun actionFor(a: SwipeAction): Overlay? = when (a) {
         SwipeAction.Search -> Overlay.Search
         SwipeAction.ControlCenter -> Overlay.ControlCenter
@@ -517,11 +564,19 @@ fun HomeScreen(
                                         if (decided == null) break
                                         state.overlay = decided
                                     }
+                                } else if (
+                                    total.y < 0 && abs(total.y) > abs(total.x) * 1.4f &&
+                                    pagerState.currentPage in 1..homePageCount &&
+                                    start.y < size.height - recentsDeadZone
+                                ) {
+                                    // Balayer vers le haut sur l'accueil : apps récentes du launcher.
+                                    decided = Overlay.Recents
+                                    state.overlay = Overlay.Recents
                                 } else break
                             }
                             if (decided != null) {
                                 ch.consume()
-                                val p = (total.y / pullDistance).coerceIn(0f, 1f)
+                                val p = (abs(total.y) / pullDistance).coerceIn(0f, 1f)
                                 scope.launch { overlayProgress.snapTo(p) }
                             }
                         }
@@ -658,7 +713,7 @@ fun HomeScreen(
                             .fillMaxWidth(),
                         horizontalArrangement = Arrangement.spacedBy(8.dp),
                     ) {
-                        GlassPillButton("", onClick = { openOverlay(Overlay.WidgetPicker) }, icon = LibreIcons.Plus)
+                        GlassPillButton("", onClick = { openOverlay(Overlay.WidgetPicker) }, icon = LibreIcons.Plus, contentDescription = "Ajouter un widget")
                         GlassPillButton("Personnaliser", onClick = { openOverlay(Overlay.Customize) }, icon = LibreIcons.Edit)
                         Spacer(Modifier.weight(1f))
                         GlassPillButton("OK", onClick = { state.editMode = false })
@@ -675,6 +730,7 @@ fun HomeScreen(
                 Overlay.Search -> SearchOverlay(prefs, entries = apps, progress = { overlayProgress.value }, onClose = { closeOverlay() })
                 Overlay.ControlCenter -> ControlCenter(progress = { overlayProgress.value }, onClose = { closeOverlay() })
                 Overlay.Notifications -> NotificationCenter(progress = { overlayProgress.value }, onClose = { closeOverlay() })
+                Overlay.Recents -> RecentsOverlay(prefs, apps, progress = { overlayProgress.value }, onClose = { closeOverlay() })
                 Overlay.Customize -> CustomizeSheet(prefs, progress = { overlayProgress.value }, onClose = { closeOverlay() })
                 Overlay.WidgetPicker -> WidgetPicker(prefs, state, progress = { overlayProgress.value }, onClose = { closeOverlay() }) { info, size ->
                     closeOverlay()
@@ -756,8 +812,14 @@ fun HomeScreen(
                     },
                     onRemoveFromHome = {
                         state.pendingRemoval = null
-                        app.layout.update { LayoutOps.removeFromHome(it, item) }
-                        if (item is HomeItem.Widget) app.widgets.delete(item.appWidgetId)
+                        // L'élément rétrécit et s'efface (250 ms), puis les suivants comblent la place.
+                        state.removingId = item.id
+                        scope.launch {
+                            if (!reduceMotion) delay(250)
+                            app.layout.update { LayoutOps.normalize(LayoutOps.removeFromHome(it, item), prefs.columns, prefs.rows) }
+                            if (item is HomeItem.Widget) app.widgets.delete(item.appWidgetId)
+                            state.removingId = null
+                        }
                     },
                     onUninstall = (item as? HomeItem.App)?.let { a -> { state.pendingRemoval = null; LauncherActions.uninstall(context, a.key) } },
                     onCancel = { state.pendingRemoval = null },
