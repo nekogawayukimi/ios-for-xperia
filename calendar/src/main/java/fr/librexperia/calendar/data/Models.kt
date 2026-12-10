@@ -72,6 +72,8 @@ data class EventDetails(
     val reminders: List<Int>,
     val attendees: List<Attendee>,
     val canModify: Boolean,
+    val availability: Int = 0,
+    val selfStatus: Int = 0,
 ) {
     val recurring: Boolean get() = !rrule.isNullOrBlank()
 }
@@ -84,14 +86,16 @@ data class EventDraft(
     val allDay: Boolean = false,
     val start: LocalDateTime,
     val end: LocalDateTime,
-    val repeat: Repeat = Repeat.Never,
-    /** Règle d'origine conservée quand elle n'est pas modifiable dans l'éditeur. */
-    val customRule: String? = null,
-    val repeatUntil: LocalDate? = null,
+    /** Répétition éditable (null = jamais, sauf si [rawRule] est présente). */
+    val rule: RRule? = null,
+    /** Règle d'origine conservée telle quelle quand l'éditeur ne sait pas la représenter. */
+    val rawRule: String? = null,
     val calendarId: Long = -1,
     val attendees: List<String> = emptyList(),
     val alert1: Int? = null,
     val alert2: Int? = null,
+    /** Events.AVAILABILITY : 0 occupé, 1 disponible. */
+    val availability: Int = 0,
 ) {
     fun startMillis(zone: ZoneId = ZoneId.systemDefault()): Long =
         if (allDay) start.toLocalDate().atStartOfDay(ZoneOffset.UTC).toInstant().toEpochMilli()
@@ -103,22 +107,30 @@ data class EventDraft(
         else end.atZone(zone).toInstant().toEpochMilli()
 
     fun rrule(zone: ZoneId = ZoneId.systemDefault()): String? =
-        if (repeat == Repeat.Custom) customRule else Recurrence.build(repeat, repeatUntil, allDay, zone)
+        rawRule ?: rule?.format(start.toLocalDate(), allDay, zone)
+
+    val repeats: Boolean get() = rule != null || rawRule != null
+
+    /** Libellé de la répétition affiché dans l'éditeur. */
+    fun repeatLabel(): String = when {
+        rawRule != null -> "Personnalisée"
+        rule == null -> Repeat.Never.label
+        else -> rule.preset(start.toLocalDate()).let { if (it == Repeat.Custom) rule.describe(start.toLocalDate(), withEnd = false) else it.label }
+    }
 
     val isValid: Boolean get() = if (allDay) !end.toLocalDate().isBefore(start.toLocalDate()) else !end.isBefore(start)
 
     companion object {
-        /** Nouvel événement d'une heure, à l'heure suivante (ou à [at] si fourni). */
-        fun new(day: LocalDate, at: LocalDateTime? = null, now: LocalDateTime = LocalDateTime.now()): EventDraft {
+        /** Nouvel événement de [minutes] minutes, à l'heure suivante (ou à [at] si fourni). */
+        fun new(day: LocalDate, at: LocalDateTime? = null, now: LocalDateTime = LocalDateTime.now(), minutes: Int = 60): EventDraft {
             val start = at ?: if (day == now.toLocalDate()) now.withMinute(0).withSecond(0).withNano(0).plusHours(1)
             else day.atTime(9, 0)
-            return EventDraft(start = start, end = start.plusHours(1))
+            return EventDraft(start = start, end = start.plusMinutes(minutes.toLong()))
         }
 
         fun fromDetails(e: EventDetails, instanceBegin: Long?, instanceEnd: Long?, zone: ZoneId = ZoneId.systemDefault()): EventDraft {
             val begin = instanceBegin ?: e.dtStart
             val end = instanceEnd ?: e.dtEnd
-            val (repeat, until) = Recurrence.parse(e.rrule)
             val start: LocalDateTime
             val stop: LocalDateTime
             if (e.allDay) {
@@ -137,13 +149,13 @@ data class EventDraft(
                 allDay = e.allDay,
                 start = start,
                 end = stop,
-                repeat = repeat,
-                customRule = if (repeat == Repeat.Custom) e.rrule else null,
-                repeatUntil = until,
+                rule = Recurrence.parse(e.rrule, start.toLocalDate()),
+                rawRule = e.rrule?.takeIf { Recurrence.parse(it, start.toLocalDate()) == null },
                 calendarId = e.calendarId,
                 attendees = e.attendees.filter { !it.organizer }.map { it.email },
                 alert1 = alerts.getOrNull(0),
                 alert2 = alerts.getOrNull(1),
+                availability = e.availability,
             )
         }
     }

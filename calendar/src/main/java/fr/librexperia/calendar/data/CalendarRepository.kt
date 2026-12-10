@@ -104,6 +104,21 @@ class CalendarRepository(context: Context) {
         return runCatching { cr.insert(uri, v)?.let { ContentUris.parseId(it) } }.getOrNull()
     }
 
+    /** Renomme ou recolore un agenda local. */
+    fun updateLocalCalendar(cal: AgendaCalendar, name: String, color: Int): Boolean {
+        if (cal.accountType != CalendarContract.ACCOUNT_TYPE_LOCAL || !canWrite()) return false
+        val uri = ContentUris.withAppendedId(Calendars.CONTENT_URI, cal.id).buildUpon()
+            .appendQueryParameter(CalendarContract.CALLER_IS_SYNCADAPTER, "true")
+            .appendQueryParameter(Calendars.ACCOUNT_NAME, cal.accountName)
+            .appendQueryParameter(Calendars.ACCOUNT_TYPE, cal.accountType)
+            .build()
+        val v = ContentValues().apply {
+            put(Calendars.CALENDAR_DISPLAY_NAME, name.trim().ifEmpty { cal.name })
+            put(Calendars.CALENDAR_COLOR, color)
+        }
+        return runCatching { cr.update(uri, v, null, null) > 0 }.getOrDefault(false)
+    }
+
     /** Supprime un agenda local créé par l'app (les agendas synchronisés ne sont pas touchés). */
     fun deleteLocalCalendar(cal: AgendaCalendar): Boolean {
         if (cal.accountType != CalendarContract.ACCOUNT_TYPE_LOCAL || !canWrite()) return false
@@ -160,6 +175,7 @@ class CalendarRepository(context: Context) {
         hidden: Set<Long> = emptySet(),
         query: String? = null,
         extraSelection: String? = null,
+        includeDeclined: Boolean = true,
     ): List<Occurrence> = safeQuery(emptyList()) {
         val uri = Instances.CONTENT_BY_DAY_URI.buildUpon().also {
             ContentUris.appendId(it, DateMath.toJulian(from).toLong())
@@ -174,6 +190,7 @@ class CalendarRepository(context: Context) {
             repeat(3) { args.add(q) }
         }
         if (extraSelection != null) sel.append(" AND ($extraSelection)")
+        if (!includeDeclined) sel.append(" AND ${Instances.SELF_ATTENDEE_STATUS}!=${Attendees.ATTENDEE_STATUS_DECLINED}")
         cr.query(uri, instanceProjection, sel.toString(), args.toTypedArray(), "${Instances.START_DAY}, ${Instances.ALL_DAY} DESC, ${Instances.START_MINUTE}, ${Instances.TITLE}")?.use { c ->
             buildList { while (c.moveToNext()) add(readOccurrence(c)) }
         }.orEmpty()
@@ -192,6 +209,7 @@ class CalendarRepository(context: Context) {
             Events.DTSTART, Events.DTEND, Events.DURATION, Events.ALL_DAY, Events.EVENT_TIMEZONE, Events.RRULE,
             Events.ORGANIZER, Events.DISPLAY_COLOR, Events.CALENDAR_DISPLAY_NAME, Events.CALENDAR_COLOR,
             Events.CALENDAR_ACCESS_LEVEL, Events.GUESTS_CAN_MODIFY, Events.OWNER_ACCOUNT,
+            Events.AVAILABILITY, Events.SELF_ATTENDEE_STATUS,
         )
         cr.query(ContentUris.withAppendedId(Events.CONTENT_URI, id), proj, null, null, null)?.use { c ->
             if (!c.moveToFirst()) return@use null
@@ -219,6 +237,8 @@ class CalendarRepository(context: Context) {
                 attendees = attendees(id, organizer),
                 canModify = access >= Calendars.CAL_ACCESS_CONTRIBUTOR &&
                     (organizer == null || owner == null || organizer.equals(owner, true) || c.getInt(16) == 1),
+                availability = c.getInt(18),
+                selfStatus = c.getInt(19),
             )
         }
     }
@@ -267,6 +287,7 @@ class CalendarRepository(context: Context) {
         }
         put(Events.HAS_ALARM, if (d.alert1 != null || d.alert2 != null) 1 else 0)
         put(Events.HAS_ATTENDEE_DATA, 1)
+        put(Events.AVAILABILITY, d.availability)
     }
 
     /** Crée l'événement et retourne son identifiant. */

@@ -61,9 +61,11 @@ fun ListScreen(env: AgendaEnv) {
     val q = query.trim()
     val from = if (q.isEmpty()) today else today.minusDays(730)
     val to = if (q.isEmpty()) today.plusDays(180) else today.plusDays(730)
-    val list by produceState<List<Occurrence>?>(null, q, env.version, env.settings.hidden, today) {
+    val list by produceState<List<Occurrence>?>(null, q, env.version, env.settings.hidden, env.settings.showDeclined, today) {
         if (q.isNotEmpty()) delay(250)
-        value = withContext(Dispatchers.IO) { env.repo.occurrences(from, to, env.settings.hidden, query = q.ifEmpty { null }) }
+        value = withContext(Dispatchers.IO) {
+            env.repo.occurrences(from, to, env.settings.hidden, query = q.ifEmpty { null }, includeDeclined = env.settings.showDeclined)
+        }
     }
     val grouped = remember(list) {
         val l = list.orEmpty()

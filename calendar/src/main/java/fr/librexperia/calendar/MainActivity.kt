@@ -1,7 +1,10 @@
 package fr.librexperia.calendar
 
 import android.content.Intent
+import android.net.Uri
 import android.os.Bundle
+import android.widget.Toast
+import fr.librexperia.calendar.data.Ics
 import android.provider.CalendarContract
 import androidx.activity.ComponentActivity
 import androidx.activity.SystemBarStyle
@@ -55,6 +58,10 @@ class MainActivity : ComponentActivity() {
         intent ?: return
         val data = intent.data
         val zone = ZoneId.systemDefault()
+        if (isIcs(intent)) {
+            importIcs(intent)
+            return
+        }
         when (intent.action) {
             Intent.ACTION_VIEW -> {
                 val segments = data?.pathSegments.orEmpty()
@@ -112,6 +119,51 @@ class MainActivity : ComponentActivity() {
         }
     }
 
+    private fun isIcs(intent: Intent): Boolean {
+        if (intent.action != Intent.ACTION_VIEW && intent.action != Intent.ACTION_SEND) return false
+        val type = intent.type ?: intent.data?.let { contentResolver.getType(it) }
+        return type in icsTypes || intent.data?.lastPathSegment?.endsWith(".ics", ignoreCase = true) == true
+    }
+
+    /** Ouvre un fichier .ics : un seul événement va dans l'éditeur, plusieurs demandent confirmation. */
+    private fun importIcs(intent: Intent) {
+        val uri: Uri = intent.data ?: intent.parcelable(Intent.EXTRA_STREAM) ?: return
+        lifecycleScope.launch {
+            val events = withContext(Dispatchers.IO) {
+                runCatching {
+                    contentResolver.openInputStream(uri)?.use { input ->
+                        // Limite de taille : un agenda exporté reste bien en dessous.
+                        val out = java.io.ByteArrayOutputStream()
+                        val buf = ByteArray(16 * 1024)
+                        while (out.size() < MAX_ICS_BYTES) {
+                            val n = input.read(buf)
+                            if (n < 0) break
+                            out.write(buf, 0, n)
+                        }
+                        Ics.parse(out.toString(Charsets.UTF_8.name()))
+                    }.orEmpty()
+                }.getOrDefault(emptyList())
+            }
+            when {
+                events.isEmpty() -> Toast.makeText(this@MainActivity, "Aucun événement lisible dans ce fichier.", Toast.LENGTH_LONG).show()
+                events.size == 1 -> {
+                    val settings = AgendaPrefs.get(this@MainActivity).current()
+                    val calendars = withContext(Dispatchers.IO) { CalendarRepository.get(this@MainActivity).calendars() }
+                    val writable = calendars.filter { it.writable }
+                    val cal = writable.firstOrNull { it.id == settings.defaultCalendar } ?: writable.firstOrNull { it.isPrimary } ?: writable.firstOrNull()
+                    val e = events[0]
+                    val draft = e.toDraft().copy(calendarId = cal?.id ?: -1, alert1 = if (e.allDay) settings.defaultAllDayAlert else settings.defaultAlert)
+                    state.goTo(draft.start.toLocalDate())
+                    state.editor = EditorRequest(draft)
+                }
+                else -> {
+                    state.goTo(events.minOf { it.start }.let { Instant.ofEpochMilli(it).atZone(ZoneId.systemDefault()).toLocalDate() })
+                    state.importRequest = events
+                }
+            }
+        }
+    }
+
     private fun openEdit(id: Long) {
         lifecycleScope.launch {
             val details = withContext(Dispatchers.IO) { CalendarRepository.get(this@MainActivity).event(id) } ?: return@launch
@@ -119,6 +171,13 @@ class MainActivity : ComponentActivity() {
         }
     }
 }
+
+private val icsTypes = setOf("text/calendar", "text/x-vcalendar", "application/ics")
+private const val MAX_ICS_BYTES = 2 * 1024 * 1024
+
+@Suppress("DEPRECATION")
+private fun Intent.parcelable(key: String): Uri? =
+    if (android.os.Build.VERSION.SDK_INT >= 33) getParcelableExtra(key, Uri::class.java) else getParcelableExtra(key)
 
 /** Actions internes (widgets). */
 object CalendarActions {
