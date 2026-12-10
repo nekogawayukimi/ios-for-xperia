@@ -6,6 +6,8 @@ import androidx.compose.ui.test.onNodeWithContentDescription
 import androidx.compose.ui.test.onNodeWithTag
 import androidx.compose.ui.test.onNodeWithText
 import androidx.compose.ui.test.performClick
+import androidx.compose.ui.test.performScrollTo
+import org.robolectric.annotation.Config
 import fr.librexperia.design.LibreTheme
 import fr.librexperia.launcher.LibreLauncherApp
 import fr.librexperia.launcher.data.CcModule
@@ -23,6 +25,8 @@ import org.robolectric.annotation.GraphicsMode
 /** Centre de contrôle : disposition par défaut, mode modification, retrait et ajout de modules. */
 @RunWith(RobolectricTestRunner::class)
 @GraphicsMode(GraphicsMode.Mode.NATIVE)
+// Écran du Xperia 10 IV (1080 × 2520, ~411 × 958 dp) : la liste d'ajout reste sous la grille.
+@Config(qualifiers = "w411dp-h958dp-xxhdpi")
 class ControlCenterUiTest {
     @get:Rule val compose = createComposeRule()
 
@@ -51,7 +55,7 @@ class ControlCenterUiTest {
         compose.onNodeWithTag("cc:${CcModule.Camera.name}").assertDoesNotExist()
         compose.onNodeWithTag("cc-add:${CcModule.Camera.name}").assertExists()
 
-        compose.onNodeWithTag("cc-add:${CcModule.Alarm.name}").performClick()
+        compose.onNodeWithTag("cc-add:${CcModule.Alarm.name}").performScrollTo().performClick()
         compose.onNodeWithTag("cc:${CcModule.Alarm.name}").assertExists()
 
         compose.onNodeWithText("OK").performClick()
