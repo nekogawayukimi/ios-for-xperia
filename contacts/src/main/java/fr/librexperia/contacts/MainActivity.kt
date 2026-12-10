@@ -73,7 +73,8 @@ class MainActivity : ComponentActivity() {
 
     private fun parse(intent: Intent?): ExternalRequest? {
         val i = intent ?: return null
-        val data: Uri? = i.data
+        // On n'accepte que des contenus partagés (content://) : un file:// pourrait pointer vers nos fichiers privés.
+        val data: Uri? = i.data?.takeIf { it.scheme == "content" }
         val type = i.type ?: data?.let { runCatching { contentResolver.getType(it) }.getOrNull() }
         val isVCard = type != null && (type.contains("vcard", true) || type.contains("directory", true))
         return when (i.action) {
@@ -105,7 +106,7 @@ class MainActivity : ComponentActivity() {
             Intent.ACTION_SEND -> {
                 @Suppress("DEPRECATION")
                 val stream = i.getParcelableExtra<Uri>(Intent.EXTRA_STREAM)
-                stream?.let { ExternalRequest.Import(it) }
+                stream?.takeIf { it.scheme == "content" }?.let { ExternalRequest.Import(it) }
             }
             else -> null
         }

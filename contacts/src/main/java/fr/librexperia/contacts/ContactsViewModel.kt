@@ -6,12 +6,14 @@ import android.content.pm.PackageManager
 import androidx.lifecycle.AndroidViewModel
 import androidx.lifecycle.viewModelScope
 import fr.librexperia.contacts.data.ContactAccount
+import fr.librexperia.contacts.data.ContactGroup
 import fr.librexperia.contacts.data.ContactsPrefs
 import fr.librexperia.contacts.data.ContactsRepository
 import fr.librexperia.contacts.data.ContactsSettings
 import fr.librexperia.contacts.logic.ContactIndex
 import fr.librexperia.contacts.logic.ContactSection
 import fr.librexperia.contacts.logic.ContactSummary
+import fr.librexperia.contacts.logic.ListFilter
 import fr.librexperia.data.LibreSettings
 import fr.librexperia.design.ThemeMode
 import kotlinx.coroutines.Dispatchers
@@ -28,11 +30,13 @@ import kotlinx.coroutines.flow.flowOf
 import kotlinx.coroutines.flow.flowOn
 import kotlinx.coroutines.flow.map
 import kotlinx.coroutines.flow.mapLatest
+import kotlinx.coroutines.flow.shareIn
 import kotlinx.coroutines.flow.stateIn
 import kotlinx.coroutines.launch
 
 data class ListState(
     val loaded: Boolean = false,
+    /** Nombre de fiches dans le filtre courant (avant recherche). */
     val total: Int = 0,
     val sections: List<ContactSection> = emptyList(),
 )
@@ -48,6 +52,9 @@ class ContactsViewModel(app: Application) : AndroidViewModel(app) {
 
     val query = MutableStateFlow("")
 
+    /** Liste affichée : toutes, favoris, un compte ou une liste (groupe). */
+    val filter = MutableStateFlow<ListFilter>(ListFilter.All)
+
     val themeMode: StateFlow<ThemeMode?> = libreSettings.themeMode
         .stateIn(viewModelScope, SharingStarted.Eagerly, null)
 
@@ -56,7 +63,7 @@ class ContactsViewModel(app: Application) : AndroidViewModel(app) {
 
     private val changes = permission.flatMapLatest { granted ->
         if (granted) repository.changes().debounce(150) else emptyFlow()
-    }
+    }.shareIn(viewModelScope, SharingStarted.Eagerly, replay = 1)
 
     /** Tous les contacts (null tant que la première lecture n'est pas finie). */
     val contacts: StateFlow<List<ContactSummary>?> = changes
@@ -67,11 +74,12 @@ class ContactsViewModel(app: Application) : AndroidViewModel(app) {
         .mapLatest { repository.loadProfile() }
         .stateIn(viewModelScope, SharingStarted.Eagerly, null)
 
-    val list: StateFlow<ListState> = combine(contacts, query, prefs.map { it.sortOrder }) { all, q, order ->
+    val list: StateFlow<ListState> = combine(contacts, query, prefs.map { it.sortOrder }, filter) { all, q, order, f ->
         if (all == null) {
             ListState()
         } else {
-            ListState(true, all.size, ContactIndex.sections(ContactIndex.filter(all, q), order))
+            val inFilter = all.filter { f.accepts(it) }
+            ListState(true, inFilter.size, ContactIndex.sections(ContactIndex.filter(inFilter, q), order))
         }
     }.flowOn(Dispatchers.Default).stateIn(viewModelScope, SharingStarted.Eagerly, ListState())
 
@@ -81,6 +89,11 @@ class ContactsViewModel(app: Application) : AndroidViewModel(app) {
         .stateIn(viewModelScope, SharingStarted.Eagerly, emptyList())
 
     val accounts = MutableStateFlow(listOf(ContactAccount.Phone))
+
+    /** Listes (groupes) de tous les comptes, relues à chaque changement de la base. */
+    val groups: StateFlow<List<ContactGroup>> = changes
+        .mapLatest { runCatching { repository.groups() }.getOrDefault(emptyList()) }
+        .stateIn(viewModelScope, SharingStarted.Eagerly, emptyList())
 
     init {
         refreshAccounts()
