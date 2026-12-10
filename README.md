@@ -18,7 +18,7 @@ Références : cahier des charges et maquettes du projet (artifacts claude.ai).
 | `:contacts` | `libre-xperia-contacts` | Contacts | à venir |
 | `:messages` | `libre-xperia-messages` | App SMS par défaut (rôle SMS) | à venir |
 | `:weather` | `libre-xperia-weather` | Météo (Open-Meteo) + widgets | à venir |
-| `:calculator` | `libre-xperia-calculator` | Calculatrice | à venir |
+| `:calculator` | `libre-xperia-calculator` | Calculatrice (standard en portrait, scientifique en paysage) + widget 2 × 2 | ✅ v0.1 |
 | `:clock` | `libre-xperia-clock` | Horloge, alarmes, chrono, minuteurs + widgets | ✅ v0.1 |
 | `:calendar` | `libre-xperia-calendar` | Agenda + widgets | à venir |
 | `:files` | `libre-xperia-files` | Fichiers | à venir |
