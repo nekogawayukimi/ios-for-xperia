@@ -65,6 +65,7 @@ Pile : Kotlin 2.2, Jetpack Compose, minSdk 31, targetSdk/compileSdk 36, arm64.
   Minuteur du Centre de contrôle et les assistants ouvrent l'Horloge.
 - Widgets : cadran analogique 2×2, 4 villes 4×2, heure et date, chrono, minuteur,
   prochaine alarme. Les aiguilles et les compteurs sont animés par Android.
+
 ## Téléphone (v0.1)
 
 - Onglets flottants en verre : Favoris, Récents, Contacts, Clavier, Messagerie.
