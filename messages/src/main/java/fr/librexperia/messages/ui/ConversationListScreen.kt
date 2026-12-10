@@ -52,6 +52,7 @@ import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.graphicsLayer
 import androidx.compose.ui.graphics.vector.ImageVector
 import androidx.compose.ui.text.font.FontWeight
+import androidx.compose.ui.text.withStyle
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
 import fr.librexperia.design.GlassPillButton
@@ -77,6 +78,8 @@ interface ListActions {
     fun setFilter(filter: ListFilter)
     fun search(query: String)
     fun requestDefault()
+    fun setMuted(threadId: Long, muted: Boolean)
+    fun openTrash()
 }
 
 @OptIn(ExperimentalFoundationApi::class)
@@ -94,6 +97,7 @@ fun ConversationListScreen(
     var selected by remember { mutableStateOf(setOf<Long>()) }
     var filterMenu by remember { mutableStateOf(false) }
     var confirmDelete by remember { mutableStateOf<Set<Long>?>(null) }
+    var openRow by remember { mutableStateOf<Any?>(null) }
     val listState = rememberLazyListState()
 
     LaunchedEffect(Unit) { snapshotFlow { query }.collect { actions.search(it) } }
@@ -134,7 +138,7 @@ fun ConversationListScreen(
                         Box {
                             GlassCircleButton(MsgIcons.Filter, "Filtres", { filterMenu = true }, size = 38.dp, iconSize = 18.dp,
                                 tint = if (filter == ListFilter.All) Libre.colors.textPrimary else Libre.colors.accent)
-                            FilterMenu(filterMenu, filter, { filterMenu = false }, { actions.setFilter(it); filterMenu = false }, actions::settings)
+                            FilterMenu(filterMenu, filter, { filterMenu = false }, { actions.setFilter(it); filterMenu = false }, actions::settings, actions::openTrash)
                         }
                     }
                     Text(
@@ -182,6 +186,8 @@ fun ConversationListScreen(
                         },
                         actions = actions,
                         onDelete = { confirmDelete = setOf(c.threadId) },
+                        openRow = openRow,
+                        onOpenRow = { openRow = it },
                         modifier = Modifier.animateItem(),
                     )
                 }
@@ -234,7 +240,7 @@ fun ConversationListScreen(
         confirmDelete?.let { ids ->
             ConfirmSheet(
                 title = if (ids.size > 1) "Supprimer ${ids.size} conversations ?" else "Supprimer la conversation ?",
-                message = "Les messages seront supprimés de ce téléphone.",
+                message = "Elles resteront 30 jours dans « Supprimés récemment ».",
                 confirm = "Supprimer",
                 onConfirm = { actions.delete(ids); selected = emptySet(); editing = false; confirmDelete = null },
                 onDismiss = { confirmDelete = null },
@@ -244,7 +250,7 @@ fun ConversationListScreen(
 }
 
 @Composable
-private fun FilterMenu(open: Boolean, current: ListFilter, onDismiss: () -> Unit, onPick: (ListFilter) -> Unit, onSettings: () -> Unit) {
+private fun FilterMenu(open: Boolean, current: ListFilter, onDismiss: () -> Unit, onPick: (ListFilter) -> Unit, onSettings: () -> Unit, onTrash: () -> Unit) {
     DropdownMenu(
         expanded = open,
         onDismissRequest = onDismiss,
@@ -264,6 +270,11 @@ private fun FilterMenu(open: Boolean, current: ListFilter, onDismiss: () -> Unit
             )
         }
         Box(Modifier.fillMaxWidth().height(0.5.dp).background(Libre.colors.separator))
+        DropdownMenuItem(
+            text = { Text("Supprimés récemment", style = Libre.type.body, color = Libre.colors.textPrimary) },
+            trailingIcon = { Icon(LibreIcons.Trash, null, tint = Libre.colors.textSecondary, modifier = Modifier.size(18.dp)) },
+            onClick = { onDismiss(); onTrash() },
+        )
         DropdownMenuItem(
             text = { Text("Réglages", style = Libre.type.body, color = Libre.colors.textPrimary) },
             trailingIcon = { Icon(LibreIcons.Gear, null, tint = Libre.colors.textSecondary, modifier = Modifier.size(18.dp)) },
@@ -341,6 +352,8 @@ private fun ConversationRow(
     onClick: () -> Unit,
     actions: ListActions,
     onDelete: () -> Unit,
+    openRow: Any?,
+    onOpenRow: (Any?) -> Unit,
     modifier: Modifier = Modifier,
 ) {
     val c = conversation
@@ -353,7 +366,23 @@ private fun ConversationRow(
         bottomStart = if (isLast) 22.dp else 0.dp, bottomEnd = if (isLast) 22.dp else 0.dp,
     )
     val editShift by animateFloatAsState(if (editing) 1f else 0f, LibreMotion.panel(), label = "edit")
-    Box(modifier.padding(horizontal = 16.dp).fillMaxWidth().clip(shape).background(bg)) {
+    SwipeRow(
+        key = c.threadId,
+        openKey = openRow,
+        onOpen = onOpenRow,
+        enabled = !editing,
+        leading = listOf(
+            if (c.unread) SwipeAction("Lu", MsgIcons.Read, Color(0xFF2F7BF6)) { actions.markRead(listOf(c.threadId)) }
+            else SwipeAction("Non lu", MsgIcons.Unread, Color(0xFF2F7BF6)) { actions.markUnread(c.threadId) },
+            SwipeAction(if (c.pinned) "Désépingler" else "Épingler", if (c.pinned) MsgIcons.Unpin else MsgIcons.Pin, Color(0xFFF5A623)) { actions.setPinned(c.threadId, !c.pinned) },
+        ),
+        trailing = listOf(
+            SwipeAction("Supprimer", LibreIcons.Trash, Libre.colors.red, onDelete),
+            SwipeAction(if (c.muted) "Alertes" else "Masquer", if (c.muted) LibreIcons.Bell else MsgIcons.BellOff, Color(0xFF6C5CE7)) { actions.setMuted(c.threadId, !c.muted) },
+        ),
+        modifier = modifier.padding(horizontal = 16.dp).fillMaxWidth().clip(shape),
+    ) {
+    Box(Modifier.fillMaxWidth().background(bg)) {
         Row(
             Modifier
                 .fillMaxWidth()
@@ -372,7 +401,7 @@ private fun ConversationRow(
                 }
             }
             Box(Modifier.width(14.dp), contentAlignment = Alignment.Center) {
-                if (c.unread) Box(Modifier.size(9.dp).clip(CircleShape).background(Libre.colors.accent))
+                if (c.unread) Box(Modifier.size(9.dp).clip(CircleShape).background(if (c.muted) Libre.colors.textTertiary else Libre.colors.accent))
             }
             ConversationAvatar(c.participants, 46.dp)
             Column(Modifier.weight(1f).padding(start = 12.dp)) {
@@ -385,6 +414,7 @@ private fun ConversationRow(
                         overflow = TextOverflow.Ellipsis,
                         modifier = Modifier.weight(1f),
                     )
+                    if (c.muted) Icon(MsgIcons.BellOff, "Alertes masquées", tint = Libre.colors.textTertiary, modifier = Modifier.padding(start = 6.dp).size(14.dp))
                     if (c.hasError) Icon(MsgIcons.Warning, "Échec d'envoi", tint = Libre.colors.red, modifier = Modifier.padding(start = 6.dp).size(16.dp))
                     Text(
                         TimeFormat.listStamp(c.date),
@@ -394,8 +424,14 @@ private fun ConversationRow(
                     )
                     Icon(LibreIcons.ChevronRight, null, tint = Libre.colors.textTertiary, modifier = Modifier.padding(start = 4.dp).size(13.dp))
                 }
+                val snippet = c.snippet.ifBlank { if (c.hasAttachment) "Pièce jointe" else "" }
                 Text(
-                    c.snippet.ifBlank { if (c.hasAttachment) "Pièce jointe" else "" },
+                    if (!c.draft.isNullOrBlank()) {
+                        androidx.compose.ui.text.buildAnnotatedString {
+                            withStyle(androidx.compose.ui.text.SpanStyle(color = Libre.colors.red)) { append("Brouillon : ") }
+                            append(c.draft)
+                        }
+                    } else androidx.compose.ui.text.AnnotatedString(snippet),
                     style = Libre.type.callout,
                     color = Libre.colors.textSecondary,
                     maxLines = 2,
@@ -409,6 +445,7 @@ private fun ConversationRow(
         }
         RowMenu(menu, c, { menu = false }, actions, onDelete)
     }
+    }
 }
 
 @Composable
@@ -417,6 +454,8 @@ private fun RowMenu(open: Boolean, c: Conversation, onDismiss: () -> Unit, actio
         MenuItem(if (c.pinned) "Désépingler" else "Épingler", if (c.pinned) MsgIcons.Unpin else MsgIcons.Pin) { actions.setPinned(c.threadId, !c.pinned); onDismiss() }
         if (c.unread) MenuItem("Marquer comme lu", MsgIcons.Read) { actions.markRead(listOf(c.threadId)); onDismiss() }
         else MenuItem("Marquer comme non lu", MsgIcons.Unread) { actions.markUnread(c.threadId); onDismiss() }
+        if (c.muted) MenuItem("Afficher les alertes", LibreIcons.Bell) { actions.setMuted(c.threadId, false); onDismiss() }
+        else MenuItem("Masquer les alertes", MsgIcons.BellOff) { actions.setMuted(c.threadId, true); onDismiss() }
         MenuItem("Supprimer", LibreIcons.Trash, destructive = true) { onDismiss(); onDelete() }
     }
 }
