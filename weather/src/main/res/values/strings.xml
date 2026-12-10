@@ -1,0 +1,10 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <string name="app_name">Météo</string>
+    <string name="widget_small">Météo (petit)</string>
+    <string name="widget_medium">Météo et prochaines heures</string>
+    <string name="widget_large">Météo et prochains jours</string>
+    <string name="widget_description">Conditions actuelles, heures et jours à venir</string>
+    <string name="alerts_channel">Alertes météo</string>
+    <string name="alerts_channel_description">Orages, fortes pluies, neige, vent violent et températures extrêmes</string>
+</resources>

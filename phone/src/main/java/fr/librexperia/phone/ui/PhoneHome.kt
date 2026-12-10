@@ -17,6 +17,8 @@ import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.statusBarsPadding
+import androidx.compose.foundation.layout.navigationBarsPadding
+import androidx.compose.ui.draw.clipToBounds
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
@@ -85,8 +87,15 @@ fun PhoneHome(
     onRequestScreeningRole: () -> Unit,
     onRequestPermissions: () -> Unit,
     onCallPlaced: () -> Unit,
+    openSettings: Int = 0,
 ) {
     val nav = remember { Nav() }
+    androidx.compose.runtime.LaunchedEffect(openSettings) {
+        if (openSettings > 0 && nav.stack.lastOrNull() != Route.Settings) {
+            nav.stack.clear()
+            nav.push(Route.Settings)
+        }
+    }
     var missedBadge by remember { mutableStateOf(0) }
     BackHandler(enabled = nav.stack.isNotEmpty()) { nav.pop() }
 
@@ -144,13 +153,14 @@ private fun TabsContent(
             if (!isDefaultDialer) {
                 DefaultDialerBanner(onRequestDialerRole)
             }
-            Box(Modifier.weight(1f)) {
+            // Le contenu s'arrête au-dessus de la barre d'onglets (64 dp + marges), rien ne passe dessous.
+            Box(Modifier.weight(1f).navigationBarsPadding().padding(bottom = 80.dp).clipToBounds()) {
                 when (tab) {
                     Tab.Favorites -> FavoritesTab(refreshTick, nav)
                     Tab.Recents -> RecentsTab(refreshTick, nav, onMissedCount)
-                    Tab.Contacts -> ContactsTab(refreshTick)
+                    Tab.Contacts -> ContactsTab(refreshTick, nav)
                     Tab.Keypad -> KeypadTab(prefs, dialNumber, onDialNumber, addCallMode, nav, onCallPlaced)
-                    Tab.Voicemail -> VoicemailTab(refreshTick)
+                    Tab.Voicemail -> VoicemailTab(refreshTick, nav)
                 }
             }
         }

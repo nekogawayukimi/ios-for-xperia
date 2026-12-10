@@ -19,7 +19,7 @@ Références : cahier des charges et maquettes du projet (artifacts claude.ai).
 | `:messages` | `libre-xperia-messages` | App SMS par défaut (rôle SMS) | à venir |
 | `:weather` | `libre-xperia-weather` | Météo (Open-Meteo) + widgets | à venir |
 | `:calculator` | `libre-xperia-calculator` | Calculatrice | à venir |
-| `:clock` | `libre-xperia-clock` | Horloge, alarmes, chrono, minuteurs + widgets | à venir |
+| `:clock` | `libre-xperia-clock` | Horloge, alarmes, chrono, minuteurs + widgets | ✅ v0.1 |
 | `:calendar` | `libre-xperia-calendar` | Agenda (CalendarContract) + widgets | ✅ v0.1 |
 | `:files` | `libre-xperia-files` | Fichiers | à venir |
 
@@ -49,6 +49,23 @@ Pile : Kotlin 2.2, Jetpack Compose, minSdk 31, targetSdk/compileSdk 36, arm64.
 - Écran de verrouillage (option) : couche au-dessus du verrouillage Android ;
   le code et l'empreinte restent ceux du système.
 
+## Horloge (v0.1)
+
+- Quatre onglets dans une barre flottante en verre : Horloges, Alarmes, Chrono, Minuteurs.
+- Alarmes exactes (`setAlarmClock`, `USE_EXACT_ALARM`), répétition par jour, libellé,
+  sonnerie du téléphone, vibration, répétition (5 à 15 min), alarme « Réveil » en tête.
+  Sonnerie sur le flux alarme avec volume progressif, écran plein page même verrouillé,
+  touches de volume = Répéter, arrêt automatique et notification « Alarme manquée ».
+  Reprogrammation au redémarrage, à la mise à jour et au changement d'heure ou de fuseau.
+- Chrono : tours (meilleur en vert, plus lent en rouge), cadran analogique en balayant,
+  notification avec Tour/Arrêter, reprise après redémarrage du téléphone.
+- Minuteurs : plusieurs à la fois, +1 min, préréglages récents, notification à rebours.
+- Horloges du monde : noms de villes en français (données ICU d'Android), décalage horaire.
+- Intentions Android standard (`SET_ALARM`, `SET_TIMER`, `SHOW_ALARMS`…) : le bouton
+  Minuteur du Centre de contrôle et les assistants ouvrent l'Horloge.
+- Widgets : cadran analogique 2×2, 4 villes 4×2, heure et date, chrono, minuteur,
+  prochaine alarme. Les aiguilles et les compteurs sont animés par Android.
+
 ## Téléphone (v0.1)
 
 - Onglets flottants en verre : Favoris, Récents, Contacts, Clavier, Messagerie.
@@ -72,6 +89,7 @@ Pile : Kotlin 2.2, Jetpack Compose, minSdk 31, targetSdk/compileSdk 36, arm64.
 - Renvoi d'appel par SIM via les codes GSM (**21*, **67*, **61* avec délai, **62*, ##002#,
   vérification *#..#), double appel *43#, repli vers les réglages d'appel d'Android.
 - Sonnerie générale et sonneries par contact (jouées par Android), réponses par message.
+
 ## Agenda (v0.1)
 
 - Lit et écrit les agendas déjà synchronisés sur le téléphone (Google, Exchange) et les

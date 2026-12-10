@@ -68,7 +68,7 @@ fun FavoritesTab(refreshTick: Int, nav: Nav) {
 
     Column(Modifier.fillMaxSize()) {
         TabTitle("Favoris", nav, leading = {
-            Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.SpaceBetween) {
+            Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(8.dp)) {
                 Text(
                     if (editing) "OK" else "Modifier", color = Libre.colors.accent, style = Libre.type.body,
                     modifier = Modifier.clickableNoIndication { editing = !editing }.padding(6.dp),

@@ -33,6 +33,8 @@ class MainActivity : ComponentActivity() {
     private var isScreening by mutableStateOf(false)
     /** Incrémenté pour que les listes se rechargent au retour dans l'app. */
     private var refreshTick by mutableIntStateOf(0)
+    /** Incrémenté pour ouvrir les réglages (raccourci de l'icône, infos de l'app). */
+    private var openSettings by mutableIntStateOf(0)
 
     private val roleLauncher = registerForActivityResult(ActivityResultContracts.StartActivityForResult()) {
         refreshRoles()
@@ -72,6 +74,7 @@ class MainActivity : ComponentActivity() {
                     onRequestScreeningRole = { requestScreeningRole() },
                     onRequestPermissions = { requestMissingPermissions() },
                     onCallPlaced = { addCallMode = false },
+                    openSettings = openSettings,
                 )
             }
         }
@@ -107,6 +110,7 @@ class MainActivity : ComponentActivity() {
                     else CallActions.placeCall(this, number)
                 }
             }
+            ACTION_SETTINGS, Intent.ACTION_APPLICATION_PREFERENCES -> openSettings++
             ACTION_ADD_CALL -> {
                 tab = Tab.Keypad
                 dialNumber = ""
@@ -158,5 +162,6 @@ class MainActivity : ComponentActivity() {
 
     companion object {
         const val ACTION_ADD_CALL = "fr.librexperia.phone.ADD_CALL"
+        const val ACTION_SETTINGS = "fr.librexperia.phone.SETTINGS"
     }
 }

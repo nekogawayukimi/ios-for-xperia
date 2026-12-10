@@ -39,7 +39,7 @@ private fun fold(s: String) = Normalizer.normalize(s, Normalizer.Form.NFD).repla
 
 /** Onglet Contacts : liste A-Z avec recherche ; la fiche complète s'ouvre dans l'app Contacts. */
 @Composable
-fun ContactsTab(refreshTick: Int) {
+fun ContactsTab(refreshTick: Int, nav: fr.librexperia.phone.ui.Nav) {
     val app = PhoneApp.instance
     val context = LocalContext.current
     var all by remember { mutableStateOf<List<PhoneContact>?>(null) }
@@ -56,10 +56,8 @@ fun ContactsTab(refreshTick: Int) {
     }
 
     Column(Modifier.fillMaxSize()) {
-        TabTitle("Contacts", null, leading = {
-            Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.End) {
-                SmallRoundIcon(LibreIcons.Plus, "Nouveau contact", { CallActions.addContact(context, "") })
-            }
+        TabTitle("Contacts", nav, leading = {
+            SmallRoundIcon(LibreIcons.Plus, "Nouveau contact", { CallActions.addContact(context, "") })
         })
         SearchField(query, { query = it }, "Rechercher", Modifier.padding(horizontal = 16.dp).fillMaxWidth())
         val list = filtered
