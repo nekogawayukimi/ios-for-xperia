@@ -24,7 +24,7 @@ class WeatherRepository(context: Context) {
         if (!file.exists()) return@withContext null
         runCatching {
             val o = JSONObject(file.readText())
-            OpenMeteo.parseForecast(o.getString("data"), o.getLong("fetchedAt"))
+            OpenMeteo.parseForecast(o.getString("data"), o.getLong("fetchedAt"), o.optString("air").ifBlank { null })
         }.getOrNull()
     }
 
@@ -40,8 +40,12 @@ class WeatherRepository(context: Context) {
         }
         try {
             val body = httpGet(OpenMeteo.forecastUrl(place.latitude, place.longitude))
-            val forecast = OpenMeteo.parseForecast(body, now)
-            cacheFile(place).writeText(JSONObject().put("fetchedAt", now).put("data", body).toString())
+            // Qualité de l'air : service séparé et facultatif (absent dans certaines régions).
+            val air = runCatching { httpGet(OpenMeteo.airQualityUrl(place.latitude, place.longitude)) }.getOrNull()
+            val forecast = OpenMeteo.parseForecast(body, now, air)
+            cacheFile(place).writeText(
+                JSONObject().put("fetchedAt", now).put("data", body).put("air", air ?: "").toString(),
+            )
             Result.success(forecast)
         } catch (e: Exception) {
             if (cached != null) Result.success(cached) else Result.failure(e)
