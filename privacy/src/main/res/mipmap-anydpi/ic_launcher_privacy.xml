@@ -1,7 +1,0 @@
-<?xml version="1.0" encoding="utf-8"?>
-<!-- Icône provisoire : remplacée par @mipmap/ic_libre_privacy de :core:design une fois la PR des icônes fusionnée. -->
-<adaptive-icon xmlns:android="http://schemas.android.com/apk/res/android">
-    <background android:drawable="@drawable/ic_privacy_bg" />
-    <foreground android:drawable="@drawable/ic_privacy_fg" />
-    <monochrome android:drawable="@drawable/ic_privacy_fg" />
-</adaptive-icon>

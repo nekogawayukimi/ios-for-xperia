@@ -12,7 +12,7 @@
         android:name=".PrivacyApp"
         android:allowBackup="false"
         android:dataExtractionRules="@xml/data_extraction_rules"
-        android:icon="@mipmap/ic_launcher_privacy"
+        android:icon="@mipmap/ic_libre_privacy"
         android:label="@string/app_name"
         android:supportsRtl="true"
         android:theme="@style/Theme.Libre.Privacy"
