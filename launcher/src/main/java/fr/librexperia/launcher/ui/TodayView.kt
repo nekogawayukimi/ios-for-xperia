@@ -213,9 +213,10 @@ fun TodayView(
                 androidx.compose.foundation.layout.BoxWithConstraints(Modifier.fillMaxWidth()) {
                     val gap = 14.dp
                     val cellH = env.state.cellSize.height
+                    val full = maxWidth
                     Row(horizontalArrangement = Arrangement.spacedBy(gap)) {
                         r.forEach { w ->
-                            val width = if (w.spanX >= prefs.columns) maxWidth else (maxWidth - gap) / 2
+                            val width = if (w.spanX >= prefs.columns) full else (full - gap) / 2
                             WidgetItemView(
                                 item = w, env = env, page = TODAY_PAGE,
                                 width = width, height = cellH * w.spanY - 24.dp,
