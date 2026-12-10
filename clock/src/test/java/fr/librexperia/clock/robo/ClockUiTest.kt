@@ -21,10 +21,14 @@ import org.junit.Test
 import org.junit.runner.RunWith
 import org.robolectric.RobolectricTestRunner
 import org.robolectric.annotation.Config
+import org.robolectric.annotation.GraphicsMode
 
 /** Parcours d'écran sur un Android simulé (pas de téléphone nécessaire). */
 @RunWith(RobolectricTestRunner::class)
 @Config(sdk = [34], qualifiers = "w411dp-h960dp-xxhdpi")
+// Graphismes natifs : le mode « legacy » de Robolectric ne sait pas tester un point dans un
+// contour arrondi non uniforme (haut de la feuille), et rejetait donc toutes les touches de la feuille.
+@GraphicsMode(GraphicsMode.Mode.NATIVE)
 class ClockUiTest {
     @get:Rule val rule = createAndroidComposeRule<MainActivity>()
 
