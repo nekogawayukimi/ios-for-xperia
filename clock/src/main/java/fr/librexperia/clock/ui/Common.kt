@@ -25,6 +25,15 @@ import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.statusBars
 import androidx.compose.foundation.layout.windowInsetsPadding
+import androidx.compose.foundation.layout.asPaddingValues
+import androidx.compose.foundation.layout.imePadding
+import androidx.compose.foundation.layout.navigationBars
+import androidx.compose.material3.ExperimentalMaterial3Api
+import androidx.compose.material3.SwipeToDismissBox
+import androidx.compose.material3.SwipeToDismissBoxValue
+import androidx.compose.material3.rememberSwipeToDismissBoxState
+import androidx.compose.runtime.getValue
+import androidx.compose.runtime.rememberUpdatedState
 import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material3.Icon
@@ -123,7 +132,7 @@ fun TextAction(text: String, onClick: () -> Unit, enabled: Boolean = true, bold:
 @Composable
 fun IconAction(icon: ImageVector, description: String, onClick: () -> Unit) {
     Box(
-        Modifier.size(40.dp).clip(CircleShape).clickable(role = Role.Button, onClick = onClick),
+        Modifier.size(44.dp).clip(CircleShape).clickable(role = Role.Button, onClick = onClick),
         contentAlignment = Alignment.Center,
     ) {
         Icon(icon, contentDescription = description, tint = ClockAccent, modifier = Modifier.size(24.dp))
@@ -160,11 +169,11 @@ fun RoundButton(
 
 /** Couleurs des boutons ronds (fond translucide, texte vif). */
 object RoundColors {
-    val greenBg = Color(0xFF0E3A1E)
-    val green = Color(0xFF34C77B)
-    val redBg = Color(0xFF3F1311)
-    val red = Color(0xFFFF5A55)
-    val orangeBg = Color(0xFF3F2808)
+    val greenBg @Composable get() = if (Libre.colors.isDark) Color(0xFF0E3A1E) else Color(0xFFD5F3E1)
+    val green @Composable get() = if (Libre.colors.isDark) Color(0xFF34C77B) else Color(0xFF15803D)
+    val redBg @Composable get() = if (Libre.colors.isDark) Color(0xFF3F1311) else Color(0xFFFBDADA)
+    val red @Composable get() = if (Libre.colors.isDark) Color(0xFFFF5A55) else Color(0xFFC62828)
+    val orangeBg @Composable get() = if (Libre.colors.isDark) Color(0xFF3F2808) else Color(0xFFFDE7CF)
     val grayBg @Composable get() = if (Libre.colors.isDark) Color(0xFF333338) else Color(0xFFDADBE0)
     val gray @Composable get() = Libre.colors.textPrimary
 }
@@ -172,13 +181,55 @@ object RoundColors {
 /** Pastille rouge « – » du mode Modifier. */
 @Composable
 fun DeleteBadge(onClick: () -> Unit) {
+    // Pastille de 24 dp, zone tactile de 44 dp.
     Box(
-        Modifier.size(24.dp).clip(CircleShape).background(Libre.colors.red).clickable(role = Role.Button, onClick = onClick),
+        Modifier.size(44.dp).clip(CircleShape).clickable(role = Role.Button, onClick = onClick),
         contentAlignment = Alignment.Center,
     ) {
-        Icon(LibreIcons.Minus, contentDescription = "Supprimer", tint = Color.White, modifier = Modifier.size(14.dp))
+        Box(Modifier.size(24.dp).clip(CircleShape).background(Libre.colors.red), contentAlignment = Alignment.Center) {
+            Icon(LibreIcons.Minus, contentDescription = "Supprimer", tint = Color.White, modifier = Modifier.size(14.dp))
+        }
     }
 }
+
+/** Ligne qu'on balaie vers la gauche pour la supprimer (fond rouge « Supprimer »). */
+@OptIn(ExperimentalMaterial3Api::class)
+@Composable
+fun SwipeToDelete(key: Any, enabled: Boolean = true, onDelete: () -> Unit, content: @Composable () -> Unit) {
+    val onDel by rememberUpdatedState(onDelete)
+    val state = rememberSwipeToDismissBoxState(
+        confirmValueChange = { v ->
+            if (v == SwipeToDismissBoxValue.EndToStart) onDel()
+            v == SwipeToDismissBoxValue.EndToStart
+        },
+        positionalThreshold = { it * 0.4f },
+    )
+    androidx.compose.runtime.key(key) {
+        SwipeToDismissBox(
+            state = state,
+            enableDismissFromStartToEnd = false,
+            enableDismissFromEndToStart = enabled,
+            gesturesEnabled = enabled,
+            backgroundContent = {
+                Box(
+                    Modifier.fillMaxSize().background(Libre.colors.red).padding(end = 24.dp),
+                    contentAlignment = Alignment.CenterEnd,
+                ) {
+                    Text("Supprimer", style = Libre.type.bodyStrong, color = Color.White)
+                }
+            },
+        ) {
+            Box(Modifier.fillMaxWidth().background(Libre.colors.background)) { content() }
+        }
+    }
+}
+
+/** Marge basse des listes : barre d'onglets flottante + barre de navigation du système. */
+@Composable
+fun tabBarClearance(): Dp =
+    TabBarHeight + WindowInsets.navigationBars.asPaddingValues().calculateBottomPadding()
+
+private val TabBarHeight = 92.dp
 
 /** Feuille qui monte du bas et couvre presque tout l'écran (création, réglages…). */
 @Composable
@@ -201,6 +252,7 @@ fun SheetPage(visible: Boolean, onDismiss: () -> Unit, content: @Composable Colu
             Modifier
                 .fillMaxSize()
                 .windowInsetsPadding(WindowInsets.statusBars)
+                .imePadding()
                 .padding(top = 10.dp)
                 .clip(RoundedCornerShape(topStart = 14.dp, topEnd = 14.dp))
                 .background(if (Libre.colors.isDark) Color(0xFF151518) else Libre.colors.background)

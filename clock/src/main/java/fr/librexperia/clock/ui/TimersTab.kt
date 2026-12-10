@@ -72,7 +72,7 @@ fun TimersTab() {
     val context = LocalContext.current
     val durationMs = (hours * 3600L + minutes * 60L + seconds) * 1000L
 
-    LazyColumn(Modifier.fillMaxSize(), contentPadding = PaddingValues(bottom = TabBarClearance)) {
+    LazyColumn(Modifier.fillMaxSize(), contentPadding = PaddingValues(bottom = tabBarClearance())) {
         item {
             ClockHeader(
                 title = "Minuteurs",
@@ -143,13 +143,17 @@ fun TimersTab() {
         if (timers.isNotEmpty()) {
             item { SmallSection("En cours") }
             items(timers, key = { it.id }) { t ->
-                RunningTimerRow(t, now, editing)
+                SwipeToDelete(t.id, enabled = !editing, onDelete = { app.cancelTimer(t.id) }) {
+                    RunningTimerRow(t, now, editing)
+                }
             }
         }
         if (recents.isNotEmpty()) {
             item { SmallSection("Récents") }
             items(recents, key = { "${it.durationMs}-${it.label}-${it.sound}" }) { p ->
-                RecentRow(p, editing)
+                SwipeToDelete(p, enabled = !editing, onDelete = { app.deleteRecent(p) }) {
+                    RecentRow(p, editing)
+                }
             }
         }
     }
@@ -171,12 +175,17 @@ private fun RunningTimerRow(t: ClockTimer, now: Long, editing: Boolean) {
             AnimatedVisibility(editing) {
                 Row {
                     DeleteBadge { app.cancelTimer(t.id) }
-                    Spacer(Modifier.width(14.dp))
+                    Spacer(Modifier.width(4.dp))
                 }
             }
             Column(Modifier.weight(1f)) {
                 Text(TimeFormat.countdown(t.remaining(now)), style = bigDigits(50.sp, FontWeight.Light), color = Libre.colors.textPrimary)
-                Text(t.displayLabel(), style = Libre.type.callout, color = Libre.colors.textSecondary)
+                val end = t.endAt?.let { java.time.Instant.ofEpochMilli(it).atZone(java.time.ZoneId.systemDefault()) }
+                Text(
+                    t.displayLabel() + (end?.let { " · fin à %02d:%02d".format(it.hour, it.minute) } ?: " · en pause"),
+                    style = Libre.type.callout,
+                    color = Libre.colors.textSecondary,
+                )
             }
             if (!editing) {
                 Text(
@@ -227,7 +236,7 @@ private fun RecentRow(p: TimerPreset, editing: Boolean) {
             AnimatedVisibility(editing) {
                 Row {
                     DeleteBadge { app.deleteRecent(p) }
-                    Spacer(Modifier.width(14.dp))
+                    Spacer(Modifier.width(4.dp))
                 }
             }
             Column(Modifier.weight(1f)) {

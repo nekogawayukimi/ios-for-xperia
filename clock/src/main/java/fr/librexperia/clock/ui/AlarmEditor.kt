@@ -43,6 +43,7 @@ import fr.librexperia.design.CellGroup
 import fr.librexperia.design.CellRow
 import fr.librexperia.design.Libre
 import fr.librexperia.design.LibreSwitch
+import fr.librexperia.design.SegmentedControl
 import java.time.DayOfWeek
 import java.time.ZonedDateTime
 
@@ -62,9 +63,17 @@ fun AlarmEditor(
     var sound by remember { mutableStateOf(initial.sound) }
     var vibrate by remember { mutableStateOf(initial.vibrate) }
     var snooze by remember { mutableStateOf(initial.snooze) }
+    var skipNext by remember { mutableStateOf(AlarmSchedule.skipped(initial, ZonedDateTime.now()) != null) }
+    var bedtime by remember { mutableStateOf(initial.bedtimeReminder) }
+    var sleepGoal by remember { mutableStateOf(initial.sleepGoalMinutes) }
     val pickSound = rememberLauncherForActivityResult(PickAlarmSound()) { choice -> if (choice != null) sound = choice.sound }
-    val draft = initial.copy(hour = hour, minute = minute, days = days, label = label.trim(), sound = sound, vibrate = vibrate, snooze = snooze, enabled = true, snoozedUntil = null)
     val now = ZonedDateTime.now()
+    val base = initial.copy(
+        hour = hour, minute = minute, days = days, label = label.trim(), sound = sound, vibrate = vibrate, snooze = snooze,
+        enabled = true, snoozedUntil = null, skipUntil = null, bedtimeReminder = bedtime && initial.isWake, sleepGoalMinutes = sleepGoal,
+    )
+    val scheduled = AlarmSchedule.scheduled(base, now)
+    val draft = if (skipNext && base.repeating && scheduled != null) base.copy(skipUntil = scheduled.toInstant().toEpochMilli()) else base
     val next = AlarmSchedule.next(draft, now)
 
     SheetBar(
@@ -164,6 +173,45 @@ fun AlarmEditor(
                 showDivider = false,
             )
         }
+        if (base.repeating && scheduled != null) {
+            Spacer(Modifier.height(22.dp))
+            CellGroup {
+                CellRow(
+                    title = "Ignorer la prochaine",
+                    subtitle = AlarmSchedule.dayText(now, scheduled).replaceFirstChar { it.uppercase() } + " à " +
+                        "%02d:%02d".format(scheduled.hour, scheduled.minute) + ", puis reprise normale",
+                    trailing = { LibreSwitch(skipNext, { skipNext = it }) },
+                    showDivider = false,
+                )
+            }
+        }
+        if (initial.isWake) {
+            Spacer(Modifier.height(22.dp))
+            Text(
+                "SOMMEIL",
+                style = Libre.type.sectionHeader,
+                color = Libre.colors.textSecondary,
+                modifier = Modifier.padding(start = 32.dp, bottom = 8.dp),
+            )
+            CellGroup {
+                val bed = next?.minusMinutes(sleepGoal.toLong())
+                CellRow(
+                    title = "Rappel du coucher",
+                    subtitle = if (bed != null) "Notification à %02d:%02d".format(bed.hour, bed.minute) else null,
+                    trailing = { LibreSwitch(bedtime, { bedtime = it }) },
+                )
+                Column(Modifier.padding(horizontal = 16.dp, vertical = 10.dp)) {
+                    Text("Objectif de sommeil", style = Libre.type.body, color = Libre.colors.textPrimary)
+                    Spacer(Modifier.height(8.dp))
+                    SegmentedControl(
+                        SLEEP_GOALS.map { "${it / 60} h" + if (it % 60 != 0) "30" else "" },
+                        selected = SLEEP_GOALS.indexOf(sleepGoal).coerceAtLeast(0),
+                        onSelect = { sleepGoal = SLEEP_GOALS[it] },
+                        modifier = Modifier.fillMaxWidth(),
+                    )
+                }
+            }
+        }
         if (!isNew) {
             Spacer(Modifier.height(22.dp))
             Box(
@@ -182,3 +230,5 @@ fun AlarmEditor(
         Spacer(Modifier.height(40.dp))
     }
 }
+
+private val SLEEP_GOALS = listOf(6 * 60, 7 * 60, 7 * 60 + 30, 8 * 60, 9 * 60)

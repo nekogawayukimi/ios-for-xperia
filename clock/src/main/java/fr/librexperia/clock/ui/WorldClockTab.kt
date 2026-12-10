@@ -61,8 +61,9 @@ fun WorldClockTab() {
                 IconAction(LibreIcons.Plus, "Ajouter une ville") { picking = true }
             }
             if (zones.isEmpty()) EmptyText("Aucune horloge")
-            LazyColumn(contentPadding = PaddingValues(bottom = TabBarClearance)) {
+            LazyColumn(contentPadding = PaddingValues(bottom = tabBarClearance())) {
                 items(zones, key = { it }) { zone ->
+                    SwipeToDelete(zone, enabled = !editing, onDelete = { app.store.updateZones { it - zone }; fr.librexperia.clock.widget.Widgets.updateAll(app) }) {
                     WorldClockRow(
                         zoneId = zone,
                         now = now,
@@ -77,6 +78,7 @@ fun WorldClockTab() {
                             fr.librexperia.clock.widget.Widgets.updateAll(app)
                         },
                     )
+                    }
                 }
             }
         }
@@ -114,7 +116,7 @@ private fun WorldClockRow(
             AnimatedVisibility(editing) {
                 Row {
                     DeleteBadge(onDelete)
-                    Spacer(Modifier.width(14.dp))
+                    Spacer(Modifier.width(4.dp))
                 }
             }
             Column(Modifier.weight(1f)) {

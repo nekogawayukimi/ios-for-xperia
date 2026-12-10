@@ -122,7 +122,7 @@ fun StopwatchTab() {
 @Composable
 private fun LapList(sw: StopwatchState, now: Long) {
     val bw = sw.bestAndWorst()
-    LazyColumn(Modifier.fillMaxSize().padding(horizontal = 20.dp), contentPadding = PaddingValues(bottom = TabBarClearance)) {
+    LazyColumn(Modifier.fillMaxSize().padding(horizontal = 20.dp), contentPadding = PaddingValues(bottom = tabBarClearance())) {
         item { Box(Modifier.fillMaxWidth().height(0.5.dp).background(Libre.colors.separator)) }
         if (!sw.isReset) {
             item { LapRow("Tour ${sw.laps.size + 1}", TimeFormat.stopwatch(sw.currentLap(now)), Libre.colors.textPrimary) }

@@ -65,6 +65,12 @@ Pile : Kotlin 2.2, Jetpack Compose, minSdk 31, targetSdk/compileSdk 36, arm64.
   Minuteur du Centre de contrôle et les assistants ouvrent l'Horloge.
 - Widgets : cadran analogique 2×2, 4 villes 4×2, heure et date, chrono, minuteur,
   prochaine alarme. Les aiguilles et les compteurs sont animés par Android.
+- Balayer vers la gauche pour supprimer (alarmes, minuteurs, récents, villes).
+- « Ignorer la prochaine » pour une alarme répétée, notification « Alarme à venir »
+  une heure avant avec « Ignorer », rappel de l'heure du coucher pour l'alarme Réveil.
+- Volume des alarmes réglable dans l'app ; une alarme à volume nul sonne à mi-volume.
+- Tests sur Android simulé (Robolectric) : programmation système, sonnerie et
+  répétition, minuteurs, chrono, intentions, redémarrage, widgets et écrans.
 
 ## Téléphone (v0.1)
 

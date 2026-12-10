@@ -5,6 +5,8 @@ import android.os.SystemClock
 import fr.librexperia.clock.alarm.AlarmScheduler
 import fr.librexperia.clock.alarm.ClockNotifications
 import fr.librexperia.clock.data.Alarm
+import fr.librexperia.clock.data.AlarmSchedule
+import java.time.ZonedDateTime
 import fr.librexperia.clock.data.ClockStore
 import fr.librexperia.clock.data.ClockTimer
 import fr.librexperia.clock.data.TimerPreset
@@ -37,13 +39,26 @@ class ClockApp : Application() {
     fun saveAlarm(alarm: Alarm) {
         val a = alarm.copy(snoozedUntil = null)
         store.updateAlarms { list -> list.filterNot { it.id == a.id } + a }
-        scheduler.schedule(a)
+        scheduler.schedule(a, store.clockPrefs.value.upcomingNotice)
+        notifications.cancelUpcoming(a.id)
         Widgets.updateAll(this)
+    }
+
+    /** Saute la prochaine sonnerie d'une alarme répétée (elle reprend ensuite normalement). */
+    fun skipNextAlarm(id: Int) {
+        val a = store.alarm(id) ?: return
+        val next = AlarmSchedule.scheduled(a, ZonedDateTime.now()) ?: return
+        saveAlarm(a.copy(skipUntil = next.toInstant().toEpochMilli()))
+    }
+
+    fun unskipAlarm(id: Int) {
+        val a = store.alarm(id) ?: return
+        saveAlarm(a.copy(skipUntil = null))
     }
 
     fun setAlarmEnabled(id: Int, enabled: Boolean) {
         val a = store.alarm(id) ?: return
-        saveAlarm(a.copy(enabled = enabled))
+        saveAlarm(a.copy(enabled = enabled, skipUntil = null))
         if (!enabled) notifications.cancelSnoozed(id)
     }
 
@@ -51,11 +66,13 @@ class ClockApp : Application() {
         store.updateAlarms { list -> list.filterNot { it.id == id } }
         scheduler.cancelAlarm(id)
         notifications.cancelSnoozed(id)
+        notifications.cancelUpcoming(id)
         Widgets.updateAll(this)
     }
 
     fun rescheduleAll() {
-        store.alarms.value.forEach { scheduler.schedule(it) }
+        val upcoming = store.clockPrefs.value.upcomingNotice
+        store.alarms.value.forEach { scheduler.schedule(it, upcoming) }
         val now = System.currentTimeMillis()
         store.timers.value.forEach { if (it.running) scheduler.scheduleTimer(it) }
         // Un minuteur arrivé à échéance pendant que le téléphone était éteint sonne tout de suite.
