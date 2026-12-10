@@ -66,6 +66,7 @@ fun ContactDetailScreen(
     onBack: () -> Unit,
     onEdit: (ContactDetail) -> Unit,
     withCallPermission: (() -> Unit) -> Unit,
+    onLink: (ContactDetail) -> Unit,
 ) {
     val context = LocalContext.current
     val scope = rememberCoroutineScope()
@@ -90,7 +91,10 @@ fun ContactDetailScreen(
         return
     }
 
-    var chooser by remember { mutableStateOf<Pair<String, List<Choice>>?>(null) }
+    var chooser by remember { mutableStateOf<Pair<String?, List<Choice>>?>(null) }
+    var editLists by remember { mutableStateOf(false) }
+    val groups by vm.groups.collectAsState()
+    val scroll = rememberScrollState()
     val ringtonePicker = rememberLauncherForActivityResult(ActivityResultContracts.StartActivityForResult()) { result ->
         if (result.resultCode == android.app.Activity.RESULT_OK) {
             @Suppress("DEPRECATION")
@@ -123,7 +127,7 @@ fun ContactDetailScreen(
         Column(
             Modifier
                 .fillMaxSize()
-                .verticalScroll(rememberScrollState())
+                .verticalScroll(scroll)
                 .statusBarsPadding()
                 .navigationBarsPadding()
                 .padding(horizontal = 16.dp),
@@ -139,7 +143,7 @@ fun ContactDetailScreen(
                     color = Libre.colors.textPrimary,
                     textAlign = TextAlign.Center,
                 )
-                val sub = listOf(d.jobTitle, d.organization).filter { it.isNotBlank() }.joinToString(" · ")
+                val sub = listOf(d.jobTitle, d.department, d.organization).filter { it.isNotBlank() }.joinToString(" · ")
                 if (sub.isNotBlank() && sub != name) {
                     Text(sub, style = Libre.type.body, color = Libre.colors.textSecondary, textAlign = TextAlign.Center)
                 }
@@ -180,15 +184,39 @@ fun ContactDetailScreen(
             }
 
             val addresses = d.addresses.map { it.value }
-            if (d.birthday != null || addresses.isNotEmpty()) {
+            val dates = d.dates.map { it.value }
+            if (d.birthday != null || dates.isNotEmpty() || addresses.isNotEmpty()) {
                 Group {
                     d.birthday?.let { b ->
-                        InfoRow("anniversaire", b.display(), divider = addresses.isNotEmpty(), valueColor = Libre.colors.textPrimary)
+                        InfoRow("anniversaire", b.display(), divider = dates.isNotEmpty() || addresses.isNotEmpty(), valueColor = Libre.colors.textPrimary)
+                    }
+                    dates.forEachIndexed { i, dt ->
+                        InfoRow(dt.displayLabel, dt.date.display(), divider = i < dates.lastIndex || addresses.isNotEmpty(), valueColor = Libre.colors.textPrimary)
                     }
                     addresses.forEachIndexed { i, a ->
                         InfoRow(a.displayLabel, a.oneLine(), divider = i < addresses.lastIndex,
                             onClick = { Actions.map(context, a.oneLine()) },
                             onLongClick = { Actions.copy(context, "adresse", a.oneLine()); toast(context, "Adresse copiée") })
+                    }
+                }
+            }
+
+            val sites = d.websites.map { it.value }
+            if (sites.isNotEmpty()) {
+                Group {
+                    sites.forEachIndexed { i, w ->
+                        InfoRow(w.displayLabel, w.url, divider = i < sites.lastIndex,
+                            onClick = { Actions.openWeb(context, w.openable()) },
+                            onLongClick = { Actions.copy(context, "site", w.url); toast(context, "Adresse copiée") })
+                    }
+                }
+            }
+
+            val relations = d.relations.map { it.value }
+            if (relations.isNotEmpty()) {
+                Group {
+                    relations.forEachIndexed { i, r ->
+                        InfoRow(r.displayLabel, r.name, divider = i < relations.lastIndex, valueColor = Libre.colors.textPrimary)
                     }
                 }
             }
@@ -210,7 +238,29 @@ fun ContactDetailScreen(
                 if (!d.ref.isProfile) {
                     ActionRow(if (d.starred) "Retirer des favoris" else "Ajouter aux favoris", {
                         scope.launch { vm.repository.setStarred(d.ref, !d.starred) }
-                    }, divider = false)
+                    }, divider = eligibleGroups(d, groups).isNotEmpty())
+                    if (eligibleGroups(d, groups).isNotEmpty()) {
+                        ActionRow("Listes", { editLists = true }, divider = false)
+                    }
+                }
+            }
+
+            if (!d.ref.isProfile) {
+                Group {
+                    ActionRow("Lier à un autre contact…", { onLink(d) }, divider = d.rawContacts.size > 1)
+                    if (d.rawContacts.size > 1) {
+                        ActionRow("Dissocier les ${d.rawContacts.size} fiches", {
+                            chooser = "Dissocier les fiches liées ?" to listOf(
+                                Choice("Dissocier", destructive = true) {
+                                    scope.launch {
+                                        runCatching { vm.repository.separate(d.ref) }
+                                        toast(context, "Fiches dissociées")
+                                        onBack()
+                                    }
+                                },
+                            )
+                        }, divider = false)
+                    }
                 }
             }
 
@@ -244,23 +294,58 @@ fun ContactDetailScreen(
             }
         }
 
-        Row(
-            Modifier
-                .fillMaxWidth()
-                .statusBarsPadding()
-                .padding(horizontal = 16.dp, vertical = 8.dp),
-            horizontalArrangement = Arrangement.SpaceBetween,
-            verticalAlignment = Alignment.CenterVertically,
-        ) {
-            GlassCircleButton(LibreIcons.ChevronLeft, "Retour", onBack)
-            GlassTextButton("Modifier", { onEdit(d) })
+        TopBarBackground(scrolled = scroll.value > 120) {
+            Row(
+                Modifier
+                    .fillMaxWidth()
+                    .statusBarsPadding()
+                    .padding(horizontal = 16.dp, vertical = 8.dp),
+                horizontalArrangement = Arrangement.spacedBy(8.dp),
+                verticalAlignment = Alignment.CenterVertically,
+            ) {
+                GlassCircleButton(LibreIcons.ChevronLeft, "Retour", onBack)
+                Text(
+                    if (scroll.value > 300) name else "",
+                    style = Libre.type.headline,
+                    color = Libre.colors.textPrimary,
+                    maxLines = 1,
+                    textAlign = TextAlign.Center,
+                    modifier = Modifier.weight(1f),
+                )
+                GlassTextButton("Modifier", { onEdit(d) })
+            }
         }
     }
 
     chooser?.let { (title, choices) -> ChoiceDialog(title, choices, onDismiss = { chooser = null }) }
+    if (editLists) {
+        val eligible = eligibleGroups(d, groups)
+        MultiSelectDialog(
+            title = "Listes",
+            items = eligible,
+            label = { it.title },
+            sublabel = { it.account.label },
+            initial = eligible.filter { it.id in d.groupIds }.toSet(),
+            onDismiss = { editLists = false },
+            onConfirm = { chosen ->
+                editLists = false
+                scope.launch {
+                    eligible.forEach { g ->
+                        val want = g in chosen
+                        val has = g.id in d.groupIds
+                        if (want != has) runCatching { vm.repository.setGroupMembership(g, listOf(d.ref.id), want) }
+                    }
+                }
+            },
+        )
+    }
 }
 
 private fun toast(context: android.content.Context, text: String) = Toast.makeText(context, text, Toast.LENGTH_SHORT).show()
+
+/** Listes modifiables des comptes de cette fiche. */
+private fun eligibleGroups(d: ContactDetail, groups: List<fr.librexperia.contacts.data.ContactGroup>) =
+    groups.filter { g -> !g.readOnly && d.accounts.any { it.key == g.account.key } }
 
 @Composable
 private fun QuickAction(icon: ImageVector, label: String, enabled: Boolean, modifier: Modifier, onClick: () -> Unit) {

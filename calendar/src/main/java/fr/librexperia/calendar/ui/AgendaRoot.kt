@@ -1,5 +1,11 @@
 package fr.librexperia.calendar.ui
 
+import androidx.compose.foundation.layout.windowInsetsPadding
+import androidx.compose.foundation.layout.navigationBars
+import androidx.compose.foundation.layout.WindowInsets
+import androidx.compose.runtime.key
+import fr.librexperia.calendar.data.DateMath
+import java.time.DayOfWeek
 import android.Manifest
 import android.content.Intent
 import android.net.Uri
@@ -73,6 +79,7 @@ fun AgendaApp(state: AgendaUiState, onFinish: () -> Unit) {
         Box(Modifier.fillMaxSize().background(Color.Black))
         return
     }
+    DateMath.firstDay = if (s.weekStartsSunday) DayOfWeek.SUNDAY else DayOfWeek.MONDAY
     LibreTheme(s.themeMode) {
         Box(Modifier.fillMaxSize().background(Libre.colors.background)) {
             var granted by remember { mutableStateOf(repo.canRead()) }
@@ -83,7 +90,8 @@ fun AgendaApp(state: AgendaUiState, onFinish: () -> Unit) {
             if (!granted) {
                 PermissionScreen { granted = repo.canRead() }
             } else {
-                AgendaContent(state, repo, prefs, s, onFinish)
+                // Changer le premier jour de la semaine reconstruit les vues (grilles et pagers).
+                key(s.weekStartsSunday) { AgendaContent(state, repo, prefs, s, onFinish) }
             }
         }
     }
@@ -103,7 +111,7 @@ private fun AgendaContent(state: AgendaUiState, repo: CalendarRepository, prefs:
         version++
         onPauseOrDispose { }
     }
-    AgendaEnv.syncCache(version, settings.hidden)
+    AgendaEnv.syncCache(version, settings)
     val calendars by produceState(emptyList(), version) {
         value = withContext(Dispatchers.IO) { repo.calendars() }
     }
@@ -171,7 +179,32 @@ private fun AgendaContent(state: AgendaUiState, repo: CalendarRepository, prefs:
                 if (editor != null) shown = editor
                 shown?.let { EventEditorScreen(env, it, onClose = { state.editor = null }) }
             }
-            toaster.Host(Modifier.align(Alignment.BottomCenter).padding(bottom = 90.dp))
+
+            // Glisser une occurrence d'un événement répété : cette fois ou toute la série ?
+            val move = state.pendingMove
+            ActionSheet(
+                visible = move != null,
+                title = "Cet événement se répète.",
+                actions = if (move == null) emptyList() else listOf(
+                    SheetAction("Déplacer cet événement uniquement") { state.pendingMove = null; env.move(move.occurrence, move.newStart, single = true) },
+                    SheetAction("Déplacer tous les événements") { state.pendingMove = null; env.move(move.occurrence, move.newStart, single = false) },
+                ),
+                onDismiss = { state.pendingMove = null },
+            )
+            // Fichier .ics contenant plusieurs événements.
+            val imports = state.importRequest
+            ActionSheet(
+                visible = imports != null,
+                title = imports?.let { list ->
+                    "${list.size} événements dans ce fichier :\n" + list.take(4).joinToString("\n") { it.title.ifBlank { "Sans titre" } } +
+                        if (list.size > 4) "\n…" else ""
+                },
+                actions = if (imports == null) emptyList() else listOf(
+                    SheetAction("Ajouter les ${imports.size} événements") { state.importRequest = null; env.importEvents(imports) },
+                ),
+                onDismiss = { state.importRequest = null },
+            )
+            toaster.Host(Modifier.align(Alignment.BottomCenter).padding(bottom = 90.dp).windowInsetsPadding(WindowInsets.navigationBars))
         }
     }
 }

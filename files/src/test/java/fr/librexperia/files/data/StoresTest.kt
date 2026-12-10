@@ -15,7 +15,7 @@ class StoresTest {
     @Test fun trashRestoreAndPurge() {
         val vol = tmp.newFolder("vol")
         val store = TrashStore { listOf(vol) }
-        val doc = File(vol, "Documents/Contrat.pdf").apply { parentFile.mkdirs(); writeText("x") }
+        val doc = File(vol, "Documents/Contrat.pdf").apply { parentFile!!.mkdirs(); writeText("x") }
         val e = store.trash(doc)
         assertFalse(doc.exists())
         assertEquals(1, store.count())
@@ -42,5 +42,23 @@ class StoresTest {
         assertTrue(reloaded.isFavorite("/s/Papiers"))
         reloaded.onDeleted("/s/Papiers")
         assertTrue(reloaded.tagsOf("/s/Papiers/a.pdf").isEmpty())
+    }
+
+    @Test fun openedHistoryFollowsMovesAndForgetsMissingFiles() {
+        val a = tmp.newFile("a.txt")
+        val store = OpenedStore(File(tmp.root, "opened.json"), max = 2)
+        store.record(a.absolutePath, at = 10)
+        store.record("/n/existe/pas.pdf", at = 20)
+        assertEquals(setOf(a.absolutePath), store.all().keys)
+        val moved = File(tmp.root, "b.txt")
+        assertTrue(a.renameTo(moved))
+        store.onMoved(a.absolutePath, moved.absolutePath)
+        assertEquals(10L, OpenedStore(File(tmp.root, "opened.json")).all()[moved.absolutePath])
+    }
+
+    @Test fun tagColorChange() {
+        val tags = TagStore(File(tmp.root, "t.json"))
+        tags.setColor("rouge", 0xFF000000)
+        assertEquals(0xFF000000, TagStore(File(tmp.root, "t.json")).tag("rouge")?.color)
     }
 }

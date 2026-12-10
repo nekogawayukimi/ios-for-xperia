@@ -61,6 +61,9 @@ sealed interface Screen {
     ) : Screen
     data object Settings : Screen
     data object Duplicates : Screen
+    data object Lists : Screen
+    /** Choix d'un contact à lier à [linkFrom] (fusion manuelle des fiches). */
+    data class Pick(val linkFrom: ContactDetail) : Screen
 }
 
 /** Demande venue d'une autre app (intent VIEW, INSERT, EDIT ou fichier vCard). */
@@ -110,8 +113,24 @@ fun ContactsApp(
     // Lecture d'un fichier vCard (import ou fichier ouvert depuis une autre app).
     fun readVCard(uri: Uri) {
         scope.launch {
-            val cards = withContext(Dispatchers.IO) {
-                runCatching { context.contentResolver.openInputStream(uri)?.use { VCard.parse(it.readBytes()) } }.getOrNull()
+            // Seuls les fichiers partagés par content:// sont acceptés (pas de file:// vers nos données privées),
+            // et la taille est plafonnée pour ne pas saturer la mémoire.
+            val cards = if (uri.scheme != "content") null else withContext(Dispatchers.IO) {
+                runCatching {
+                    context.contentResolver.openInputStream(uri)?.use { input ->
+                        val buf = java.io.ByteArrayOutputStream()
+                        val chunk = ByteArray(64 * 1024)
+                        var total = 0L
+                        while (true) {
+                            val n = input.read(chunk)
+                            if (n < 0) break
+                            total += n
+                            if (total > VCard.MAX_FILE_BYTES) return@runCatching null
+                            buf.write(chunk, 0, n)
+                        }
+                        VCard.parse(buf.toByteArray())
+                    }
+                }.getOrNull()
             }
             if (cards.isNullOrEmpty()) {
                 Toast.makeText(context, "Aucun contact dans ce fichier", Toast.LENGTH_SHORT).show()
@@ -127,7 +146,7 @@ fun ContactsApp(
             scope.launch {
                 val ok = withContext(Dispatchers.IO) {
                     runCatching {
-                        val cards = vm.repository.exportAll()
+                        val cards = vm.repository.export()
                         context.contentResolver.openOutputStream(uri)?.use { it.write(VCard.write(cards).toByteArray()) }
                         cards.size
                     }.getOrNull()
@@ -193,6 +212,7 @@ fun ContactsApp(
             when (s) {
                 is Screen.Detail -> "detail-${s.ref.id}-${s.ref.isProfile}"
                 is Screen.Edit -> "edit-${s.existing?.ref?.id}-${s.profile}"
+                is Screen.Pick -> "pick-${s.linkFrom.ref.id}"
                 else -> s.toString()
             }
         },
@@ -206,7 +226,10 @@ fun ContactsApp(
                 onOpenProfile = { ref -> if (ref != null) push(Screen.Detail(ref)) else push(Screen.Edit(profile = true)) },
                 onNew = { push(Screen.Edit()) },
                 onSettings = { push(Screen.Settings) },
+                onLists = { push(Screen.Lists) },
                 onImport = launchImport,
+                onDuplicates = { push(Screen.Duplicates) },
+                withCallPermission = withCallPermission,
             )
             is Screen.Detail -> ContactDetailScreen(
                 vm = vm,
@@ -214,6 +237,7 @@ fun ContactsApp(
                 onBack = { pop() },
                 onEdit = { push(Screen.Edit(existing = it, profile = it.ref.isProfile)) },
                 withCallPermission = withCallPermission,
+                onLink = { push(Screen.Pick(it)) },
             )
             is Screen.Edit -> ContactEditScreen(
                 vm = vm,
@@ -249,6 +273,23 @@ fun ContactsApp(
                 onDuplicates = { push(Screen.Duplicates) },
             )
             Screen.Duplicates -> DuplicatesScreen(vm, onBack = { pop() })
+            Screen.Lists -> ListsScreen(vm, onBack = { pop() })
+            is Screen.Pick -> ContactPickerScreen(
+                vm = vm,
+                title = "Lier à…",
+                excludeId = screen.linkFrom.ref.id,
+                onBack = { pop() },
+                onPick = { picked ->
+                    scope.launch {
+                        val ok = runCatching { vm.repository.merge(listOf(screen.linkFrom.ref.id, picked.id)) }.isSuccess
+                        Toast.makeText(context, if (ok) "Fiches liées" else "Impossible de lier ces fiches", Toast.LENGTH_SHORT).show()
+                        // La fiche fusionnée peut changer d'identifiant : on revient à la liste.
+                        forward = false
+                        stack = listOf(Screen.List)
+                        if (external) onExternalDone(null)
+                    }
+                },
+            )
         }
     }
 

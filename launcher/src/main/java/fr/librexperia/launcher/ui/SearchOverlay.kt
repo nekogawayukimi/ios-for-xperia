@@ -129,6 +129,39 @@ fun SearchOverlay(prefs: LauncherPrefs, entries: List<AppEntry>, progress: () ->
     LaunchedEffect(query, contactsGranted) {
         contacts = withContext(Dispatchers.IO) { searchContacts(context, query.trim()) }
     }
+    var filesGranted by remember { mutableStateOf(fr.librexperia.launcher.data.FileSearch.hasAccess(context)) }
+    val askFiles = rememberLauncherForActivityResult(ActivityResultContracts.RequestMultiplePermissions()) {
+        filesGranted = fr.librexperia.launcher.data.FileSearch.hasAccess(context)
+    }
+    var files by remember { mutableStateOf<List<fr.librexperia.launcher.data.FileHit>>(emptyList()) }
+    LaunchedEffect(query, filesGranted) {
+        // Petite attente : on ne lance la recherche de fichiers qu'une fois la frappe posée.
+        kotlinx.coroutines.delay(120)
+        val q = query.trim()
+        files = withContext(Dispatchers.IO) { fr.librexperia.launcher.data.FileSearch.search(context, q, if (q.isEmpty()) 4 else 5) }
+    }
+    fun openFile(f: fr.librexperia.launcher.data.FileHit) {
+        onClose()
+        LauncherActions.safeStart(
+            context,
+            Intent(Intent.ACTION_VIEW).setDataAndType(f.uri, f.mime)
+                .addFlags(Intent.FLAG_ACTIVITY_NEW_TASK or Intent.FLAG_GRANT_READ_URI_PERMISSION),
+        )
+    }
+    @Composable
+    fun FilesCard(title: String) {
+        ResultCard(title) {
+            files.forEach { f ->
+                val (icon, color) = when (f.kind) {
+                    fr.librexperia.launcher.data.FileHit.Kind.Image -> LibreIcons.Gallery to Color(0xFFFF9F43)
+                    fr.librexperia.launcher.data.FileHit.Kind.Video -> LibreIcons.Video to Color(0xFFE8484C)
+                    fr.librexperia.launcher.data.FileHit.Kind.Audio -> LibreIcons.Music to Color(0xFFB46CF0)
+                    fr.librexperia.launcher.data.FileHit.Kind.Other -> LibreIcons.Folder to Color(0xFF5B9DFF)
+                }
+                ResultRow(title = f.name, subtitle = relativeTime(f.modified), leading = { IconTile(icon, color) }) { openFile(f) }
+            }
+        }
+    }
 
     val q = normalized(query.trim())
     val appHits = remember(q, entries) {
@@ -140,7 +173,9 @@ fun SearchOverlay(prefs: LauncherPrefs, entries: List<AppEntry>, progress: () ->
     val settingHits = remember(q) {
         if (q.length < 2) emptyList() else androidSettings.filter { normalized(it.label).contains(q) || normalized(it.keywords).contains(q) }.take(4)
     }
-    val calc = remember(query) { QuickMath.evaluateOrNull(query)?.let { QuickMath.format(it) } }
+    val calc = remember(query) {
+        fr.librexperia.launcher.data.UnitConvert.convert(query) ?: QuickMath.evaluateOrNull(query)?.let { QuickMath.format(it) }?.let { "= $it" }
+    }
     val suggestions = remember(entries, prefs.launchCounts) { libraryGroups(entries, prefs).first().apps.take(4) }
 
     fun launch(e: AppEntry) {
@@ -180,6 +215,18 @@ fun SearchOverlay(prefs: LauncherPrefs, entries: List<AppEntry>, progress: () ->
                             }
                         }
                     }
+                    if (files.isNotEmpty()) item { FilesCard("Fichiers récents") }
+                    if (!filesGranted) {
+                        item {
+                            ResultCard("Fichiers") {
+                                ResultRow(
+                                    title = "Rechercher aussi dans les fichiers",
+                                    subtitle = "Autoriser l'accès aux photos, vidéos et musique",
+                                    leading = { IconTile(LibreIcons.Folder, Color(0xFF5B9DFF)) },
+                                ) { askFiles.launch(fr.librexperia.launcher.data.FileSearch.permissions) }
+                            }
+                        }
+                    }
                     if (!contactsGranted) {
                         item {
                             ResultCard("Contacts") {
@@ -195,7 +242,7 @@ fun SearchOverlay(prefs: LauncherPrefs, entries: List<AppEntry>, progress: () ->
                     calc?.let { result ->
                         item {
                             ResultCard("Calcul") {
-                                ResultRow(title = "= $result", subtitle = query.trim(), leading = { IconTile(LibreIcons.Calculator, Color(0xFFFF9F43)) }) {
+                                ResultRow(title = result, subtitle = query.trim(), leading = { IconTile(LibreIcons.Calculator, Color(0xFFFF9F43)) }) {
                                     val cm = context.getSystemService(android.content.ClipboardManager::class.java)
                                     cm.setPrimaryClip(android.content.ClipData.newPlainText("Résultat", result))
                                 }
@@ -230,6 +277,7 @@ fun SearchOverlay(prefs: LauncherPrefs, entries: List<AppEntry>, progress: () ->
                             }
                         }
                     }
+                    if (files.isNotEmpty()) item { FilesCard("Fichiers") }
                     if (settingHits.isNotEmpty()) {
                         item {
                             ResultCard("Réglages Android") {

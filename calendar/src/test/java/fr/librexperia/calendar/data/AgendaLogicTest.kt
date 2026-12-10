@@ -68,29 +68,53 @@ class DayLayoutTest {
 }
 
 class RecurrenceTest {
+    private val thu = LocalDate.of(2026, 12, 10) // 2e jeudi de décembre
+
     @Test
     fun parsesSimpleRules() {
-        assertEquals(Repeat.Never, Recurrence.parse(null).first)
-        assertEquals(Repeat.Daily, Recurrence.parse("FREQ=DAILY").first)
-        assertEquals(Repeat.Weekly, Recurrence.parse("FREQ=WEEKLY;BYDAY=TH;WKST=MO").first)
-        assertEquals(Repeat.Biweekly, Recurrence.parse("FREQ=WEEKLY;INTERVAL=2;BYDAY=MO").first)
-        assertEquals(Repeat.Weekdays, Recurrence.parse("FREQ=WEEKLY;BYDAY=MO,TU,WE,TH,FR").first)
-        assertEquals(Repeat.Yearly, Recurrence.parse("FREQ=YEARLY").first)
-        assertEquals(Repeat.Custom, Recurrence.parse("FREQ=MONTHLY;BYDAY=2TU").first)
-        assertEquals(Repeat.Custom, Recurrence.parse("FREQ=DAILY;COUNT=5").first)
+        assertNull(Recurrence.parse(null, thu))
+        assertEquals(Repeat.Daily, Recurrence.parse("FREQ=DAILY", thu)!!.preset(thu))
+        assertEquals(Repeat.Weekly, Recurrence.parse("FREQ=WEEKLY;BYDAY=TH;WKST=MO", thu)!!.preset(thu))
+        assertEquals(Repeat.Biweekly, Recurrence.parse("FREQ=WEEKLY;INTERVAL=2;BYDAY=TH", thu)!!.preset(thu))
+        assertEquals(Repeat.Weekdays, Recurrence.parse("FREQ=WEEKLY;BYDAY=MO,TU,WE,TH,FR", thu)!!.preset(thu))
+        assertEquals(Repeat.Yearly, Recurrence.parse("FREQ=YEARLY", thu)!!.preset(thu))
+        assertEquals(Repeat.Monthly, Recurrence.parse("FREQ=MONTHLY;BYMONTHDAY=10", thu)!!.preset(thu))
+    }
+
+    @Test
+    fun customRules() {
+        val r = Recurrence.parse("FREQ=MONTHLY;BYDAY=2TH;COUNT=5", thu)!!
+        assertTrue(r.monthlyByWeekday)
+        assertEquals(5, r.count)
+        assertEquals(Repeat.Custom, r.preset(thu))
+        assertEquals("Chaque mois le 2e jeudi, 5 fois", r.describe(thu))
+        assertEquals("FREQ=MONTHLY;BYDAY=2TH;COUNT=5", r.format(thu, allDay = false))
+        val w = RRule(Freq.Weekly, interval = 3, byDay = setOf(java.time.DayOfWeek.THURSDAY, java.time.DayOfWeek.MONDAY))
+        assertEquals("FREQ=WEEKLY;INTERVAL=3;BYDAY=MO,TH", w.format(thu, false))
+        assertEquals("Toutes les 3 semaines le lundi et le jeudi", w.describe(thu))
+        assertEquals("Tous les 4 jours", RRule(Freq.Daily, interval = 4).describe(thu))
+        // Dernier jeudi du mois.
+        assertEquals("FREQ=MONTHLY;BYDAY=-1TH", RRule(Freq.Monthly, monthlyByWeekday = true).format(LocalDate.of(2026, 12, 31), false))
+    }
+
+    @Test
+    fun unsupportedRulesAreKeptRaw() {
+        assertNull(Recurrence.parse("FREQ=MONTHLY;BYDAY=MO,TU", thu))
+        assertNull(Recurrence.parse("FREQ=YEARLY;BYMONTH=3", thu))
+        assertNull(Recurrence.parse("FREQ=MONTHLY;BYSETPOS=-1;BYDAY=MO", thu))
+        assertEquals("Personnalisée", Recurrence.describe("FREQ=HOURLY", thu))
     }
 
     @Test
     fun untilRoundTrip() {
-        val (r, until) = Recurrence.parse("FREQ=WEEKLY;UNTIL=20270131T225959Z")
-        assertEquals(Repeat.Weekly, r)
-        assertEquals(LocalDate.of(2027, 1, 31), until)
-        assertEquals("FREQ=DAILY;UNTIL=20270105", Recurrence.build(Repeat.Daily, LocalDate.of(2027, 1, 5), allDay = true))
+        val r = Recurrence.parse("FREQ=WEEKLY;UNTIL=20270131T225959Z", thu)!!
+        assertEquals(LocalDate.of(2027, 1, 31), r.until)
+        assertEquals("FREQ=DAILY;UNTIL=20270105", Repeat.Daily.toRule(until = LocalDate.of(2027, 1, 5))!!.format(thu, allDay = true))
         assertEquals(
             "FREQ=DAILY;UNTIL=20270105T225959Z",
-            Recurrence.build(Repeat.Daily, LocalDate.of(2027, 1, 5), allDay = false, zone = ZoneId.of("Europe/Paris")),
+            Repeat.Daily.toRule(until = LocalDate.of(2027, 1, 5))!!.format(thu, allDay = false, zone = ZoneId.of("Europe/Paris")),
         )
-        assertNull(Recurrence.build(Repeat.Never, null, false))
+        assertNull(Repeat.Never.toRule())
     }
 
     @Test
@@ -142,5 +166,64 @@ class EventDraftTest {
         val c = softenColor(0xFF0000AA.toInt(), dark = true)
         assertEquals(0xFF, (c ushr 24) and 0xFF)
         assertTrue((c and 0xFF) > 0xAA)
+    }
+}
+
+class IcsTest {
+    @Test
+    fun exportThenParse() {
+        val start = LocalDateTime.of(2026, 12, 12, 20, 0).atZone(ZoneId.of("Europe/Paris")).toInstant().toEpochMilli()
+        val text = Ics.export("Dîner, chez Léa; tard", "12 rue X", "Ligne 1\nLigne 2", false, start, start + 3 * 3_600_000L, "FREQ=WEEKLY", "abc@libre", now = 0)
+        assertTrue(text.contains("SUMMARY:Dîner\\, chez Léa\\; tard"))
+        val e = Ics.parse(text).single()
+        assertEquals("Dîner, chez Léa; tard", e.title)
+        assertEquals("Ligne 1\nLigne 2", e.description)
+        assertEquals(start, e.start)
+        assertEquals(start + 3 * 3_600_000L, e.end)
+        assertEquals("FREQ=WEEKLY", e.rrule)
+        assertFalse(e.allDay)
+    }
+
+    @Test
+    fun parsesAllDayTzidAndFolding() {
+        val text = "BEGIN:VCALENDAR\r\nBEGIN:VEVENT\r\nDTSTART;VALUE=DATE:20261224\r\nDTEND;VALUE=DATE:20261226\r\nSUMMARY:Vac\r\n ances\r\nBEGIN:VALARM\r\nSUMMARY:ignoré\r\nEND:VALARM\r\nEND:VEVENT\r\n" +
+            "BEGIN:VEVENT\r\nDTSTART;TZID=Europe/Paris:20261210T100000\r\nDURATION:PT30M\r\nSUMMARY:Point\r\nEND:VEVENT\r\nEND:VCALENDAR\r\n"
+        val list = Ics.parse(text)
+        assertEquals(2, list.size)
+        assertEquals("Vacances", list[0].title)
+        assertTrue(list[0].allDay)
+        val d = list[0].toDraft()
+        assertEquals(LocalDate.of(2026, 12, 24), d.start.toLocalDate())
+        assertEquals(LocalDate.of(2026, 12, 25), d.end.toLocalDate())
+        val paris = LocalDateTime.of(2026, 12, 10, 10, 0).atZone(ZoneId.of("Europe/Paris")).toInstant().toEpochMilli()
+        assertEquals(paris, list[1].start)
+        assertEquals(paris + 1_800_000L, list[1].end)
+    }
+}
+
+class WeekStartTest {
+    @Test
+    fun sundayFirst() {
+        try {
+            DateMath.firstDay = java.time.DayOfWeek.SUNDAY
+            // Décembre 2026 commence un mardi : 2 cases vides avant (dimanche, lundi).
+            val cells = DateMath.monthCells(YearMonth.of(2026, 12))
+            assertNull(cells[1])
+            assertEquals(LocalDate.of(2026, 12, 1), cells[2])
+            assertEquals("D", DateMath.dayLetters.first())
+            assertEquals(LocalDate.of(2026, 12, 6), DateMath.weekStart(LocalDate.of(2026, 12, 10)))
+        } finally {
+            DateMath.firstDay = java.time.DayOfWeek.MONDAY
+        }
+        assertEquals(LocalDate.of(2026, 12, 7), DateMath.weekStart(LocalDate.of(2026, 12, 10)))
+    }
+
+    @Test
+    fun repeatEndByCount() {
+        val start = LocalDate.of(2026, 12, 10)
+        val rule = Repeat.Weekly.toRule(count = 5)!!
+        assertEquals("FREQ=WEEKLY;COUNT=5", rule.format(start, allDay = true))
+        assertEquals("Chaque semaine le jeudi, 5 fois", rule.describe(start))
+        assertEquals(rule, Recurrence.parse("FREQ=WEEKLY;COUNT=5", start))
     }
 }

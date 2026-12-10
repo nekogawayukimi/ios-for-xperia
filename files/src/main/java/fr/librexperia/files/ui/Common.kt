@@ -16,6 +16,8 @@ import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.RowScope
 import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.WindowInsets
+import androidx.compose.foundation.layout.asPaddingValues
+import androidx.compose.foundation.layout.navigationBars
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.heightIn
@@ -37,6 +39,7 @@ import androidx.compose.ui.draw.clip
 import androidx.compose.ui.draw.rotate
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.vector.ImageVector
+import androidx.compose.ui.platform.LocalConfiguration
 import androidx.compose.ui.semantics.Role
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextOverflow
@@ -53,7 +56,18 @@ import fr.librexperia.design.pressScaleEffect
 fun barGlass(): GlassStyle = if (Libre.colors.isDark) GlassStyle.dark() else GlassStyle.light()
 
 /** Espace réservé en bas des listes pour la barre d'onglets flottante. */
-val BottomBarSpace: Dp = 128.dp
+val BottomBarSpace: Dp = 112.dp
+
+/** Fin de liste : laisse la place à la barre d'onglets et à la barre de navigation d'Android. */
+@Composable
+fun BottomSpacer(extra: Dp = 0.dp) {
+    val nav = WindowInsets.navigationBars.asPaddingValues().calculateBottomPadding()
+    Spacer(Modifier.height(BottomBarSpace + nav + extra))
+}
+
+/** Nombre de colonnes de la grille selon la largeur (3 en portrait sur le Xperia 10 IV, plus en paysage). */
+@Composable
+fun gridColumns(): Int = (LocalConfiguration.current.screenWidthDp / 124).coerceIn(3, 8)
 
 /** Bouton rond de verre avec un pictogramme (barre du haut). */
 @Composable
@@ -61,7 +75,7 @@ fun GlassIconButton(icon: ImageVector, description: String, onClick: () -> Unit,
     val interaction = remember { MutableInteractionSource() }
     Box(
         modifier
-            .size(40.dp)
+            .size(44.dp)
             .pressScaleEffect(interaction)
             .glass(CircleShape, barGlass())
             .clickable(interaction, indication = null, role = Role.Button, onClickLabel = description, onClick = onClick),
@@ -77,8 +91,8 @@ fun GlassTextButton(text: String, onClick: () -> Unit, modifier: Modifier = Modi
     val interaction = remember { MutableInteractionSource() }
     Row(
         modifier
-            .height(40.dp)
-            .widthIn(max = 200.dp)
+            .height(44.dp)
+            .widthIn(max = 220.dp)
             .pressScaleEffect(interaction)
             .glass(CircleShape, barGlass())
             .clickable(interaction, indication = null, role = Role.Button, onClick = onClick)
@@ -112,7 +126,7 @@ fun ScreenHeader(
             .padding(start = 16.dp, end = 16.dp, top = 8.dp),
         verticalArrangement = Arrangement.spacedBy(10.dp),
     ) {
-        Row(Modifier.fillMaxWidth().height(40.dp), verticalAlignment = Alignment.CenterVertically) {
+        Row(Modifier.fillMaxWidth().height(44.dp), verticalAlignment = Alignment.CenterVertically) {
             when {
                 leading != null -> leading()
                 onBack != null -> GlassTextButton(backLabel ?: "Retour", onBack, leading = LibreIcons.ChevronLeft)
@@ -144,6 +158,7 @@ fun FileCellRow(
     titleColor: Color = Libre.colors.textPrimary,
     dividerInset: Dp = if (leading != null) 66.dp else 16.dp,
     selected: Boolean = false,
+    footer: (@Composable () -> Unit)? = null,
     onLongClick: (() -> Unit)? = null,
     onClick: (() -> Unit)? = null,
 ) {
@@ -173,6 +188,7 @@ fun FileCellRow(
             Column(Modifier.weight(1f)) {
                 Text(title, style = Libre.type.body, color = titleColor, maxLines = 2, overflow = TextOverflow.Ellipsis)
                 if (subtitle != null) Text(subtitle, style = Libre.type.footnote, color = Libre.colors.textSecondary, maxLines = 1, overflow = TextOverflow.Ellipsis)
+                footer?.invoke()
             }
             if (value != null) Text(value, style = Libre.type.body, color = Libre.colors.textSecondary, maxLines = 1)
             trailing?.invoke()

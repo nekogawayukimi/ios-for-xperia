@@ -85,6 +85,12 @@ class TagStore(private val file: File) {
         if (i >= 0 && name.isNotBlank()) { tags[i] = tags[i].copy(name = name.trim()); save() }
     }
 
+    @Synchronized fun setColor(id: String, color: Long) {
+        ensure()
+        val i = tags.indexOfFirst { it.id == id }
+        if (i >= 0) { tags[i] = tags[i].copy(color = color); save() }
+    }
+
     @Synchronized fun addTag(name: String, color: Long): Tag {
         ensure()
         val t = Tag("t${System.currentTimeMillis()}", name.trim(), color)

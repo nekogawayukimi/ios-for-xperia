@@ -14,6 +14,8 @@ import fr.librexperia.calendar.data.AgendaSettings
 import fr.librexperia.calendar.data.CalendarRepository
 import fr.librexperia.calendar.data.EventDetails
 import fr.librexperia.calendar.data.EventDraft
+import fr.librexperia.calendar.data.IcsEvent
+import java.time.Duration
 import fr.librexperia.calendar.data.Occurrence
 import fr.librexperia.calendar.widget.AgendaWidgets
 import kotlinx.coroutines.CoroutineScope
@@ -28,6 +30,9 @@ enum class ViewMode { Year, Month, Week, Day }
 
 /** Événement ouvert : identifiant et bornes de l'occurrence touchée (null si inconnues). */
 data class OpenEvent(val eventId: Long, val begin: Long? = null, val end: Long? = null)
+
+/** Déplacement par glisser d'une occurrence vers un nouveau début. */
+data class PendingMove(val occurrence: Occurrence, val newStart: LocalDateTime)
 
 /** Demande d'ouverture de l'éditeur. [details] est null pour un nouvel événement. */
 data class EditorRequest(
@@ -47,6 +52,10 @@ class AgendaUiState(today: LocalDate = LocalDate.now()) {
     var editor by mutableStateOf<EditorRequest?>(null)
     var calendarsOpen by mutableStateOf(false)
     var searchRequest by mutableIntStateOf(0)
+    /** Événements d'un fichier .ics à ajouter (plusieurs à la fois). */
+    var importRequest by mutableStateOf<List<IcsEvent>?>(null)
+    /** Déplacement d'une occurrence répétée en attente du choix « cette fois / toute la série ». */
+    var pendingMove by mutableStateOf<PendingMove?>(null)
 
     fun goTo(day: LocalDate, mode: ViewMode = this.mode) {
         selected = day
@@ -83,7 +92,7 @@ class AgendaEnv(
     }
 
     fun newEvent(day: LocalDate, at: LocalDateTime? = null, allDay: Boolean = false) {
-        val base = EventDraft.new(day, at)
+        val base = EventDraft.new(day, at, minutes = settings.defaultDuration)
         state.editor = EditorRequest(
             base.copy(
                 allDay = allDay,
@@ -110,6 +119,35 @@ class AgendaEnv(
         }
     }
 
+    /** Déplace une occurrence (glisser dans la grille). [single] : cette occurrence seulement. */
+    fun move(o: Occurrence, newStart: LocalDateTime, single: Boolean) {
+        write("Événement déplacé") {
+            val details = event(o.eventId) ?: return@write false
+            val instance = EventDraft.fromDetails(details, o.begin, o.end)
+            val length = Duration.between(instance.start, instance.end)
+            val moved = instance.copy(start = newStart, end = newStart.plus(length))
+            when {
+                details.recurring && single -> updateOccurrence(details.id, o.begin, moved)
+                details.recurring -> {
+                    val origin = EventDraft.fromDetails(details, null, null)
+                    val start = origin.start.plus(Duration.between(instance.start, newStart))
+                    update(details.id, moved.copy(start = start, end = start.plus(length)), details)
+                }
+                else -> update(details.id, moved, details)
+            }
+        }
+    }
+
+    /** Ajoute des événements importés dans l'agenda par défaut. */
+    fun importEvents(events: List<IcsEvent>) {
+        val calendarId = defaultCalendarId()
+        val alert = settings.defaultAlert
+        write(if (events.size > 1) "${events.size} événements ajoutés" else "Événement ajouté") {
+            val cal = if (calendarId >= 0) calendarId else createLocalCalendar() ?: return@write false
+            events.all { insert(it.toDraft().copy(calendarId = cal, alert1 = if (it.allDay) null else alert)) != null }
+        }
+    }
+
     private val cache: MutableMap<String, List<Occurrence>> = occurrenceCache
 
     fun cached(key: String): List<Occurrence>? = cache[key]
@@ -122,13 +160,13 @@ class AgendaEnv(
         /** Cache des occurrences, partagé entre recompositions et vidé quand la base change. */
         private val occurrenceCache = HashMap<String, List<Occurrence>>()
         private var cacheVersion = -1
-        private var cacheHidden: Set<Long> = emptySet()
+        private var cacheKey: Any? = null
 
-        fun syncCache(version: Int, hidden: Set<Long>) {
-            if (version != cacheVersion || hidden != cacheHidden) {
+        fun syncCache(version: Int, settings: AgendaSettings) {
+            val key = Triple(version, settings.hidden, settings.showDeclined)
+            if (key != cacheKey) {
                 occurrenceCache.clear()
-                cacheVersion = version
-                cacheHidden = hidden
+                cacheKey = key
             }
         }
     }
@@ -140,8 +178,8 @@ val LocalAgendaEnv = staticCompositionLocalOf<AgendaEnv> { error("AgendaEnv abse
 @Composable
 fun rememberOccurrences(env: AgendaEnv, from: LocalDate, to: LocalDate): List<Occurrence> {
     val key = "$from/$to"
-    val list by produceState(env.cached(key) ?: emptyList(), key, env.version, env.settings.hidden) {
-        val loaded = withContext(Dispatchers.IO) { env.repo.occurrences(from, to, env.settings.hidden) }
+    val list by produceState(env.cached(key) ?: emptyList(), key, env.version, env.settings.hidden, env.settings.showDeclined) {
+        val loaded = withContext(Dispatchers.IO) { env.repo.occurrences(from, to, env.settings.hidden, includeDeclined = env.settings.showDeclined) }
         env.store(key, loaded)
         value = loaded
     }

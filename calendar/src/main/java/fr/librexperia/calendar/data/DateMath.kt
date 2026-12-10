@@ -21,7 +21,11 @@ object DateMath {
     fun toJulian(d: LocalDate): Int = (d.toEpochDay() + JULIAN_EPOCH).toInt()
     fun fromJulian(j: Int): LocalDate = LocalDate.ofEpochDay((j - JULIAN_EPOCH).toLong())
 
-    fun weekStart(d: LocalDate): LocalDate = d.with(TemporalAdjusters.previousOrSame(DayOfWeek.MONDAY))
+    /** Premier jour de la semaine (lundi par défaut, dimanche en option). */
+    @Volatile
+    var firstDay: DayOfWeek = DayOfWeek.MONDAY
+
+    fun weekStart(d: LocalDate): LocalDate = d.with(TemporalAdjusters.previousOrSame(firstDay))
     fun weekDays(d: LocalDate): List<LocalDate> = weekStart(d).let { s -> List(7) { s.plusDays(it.toLong()) } }
     fun weekNumber(d: LocalDate): Int = d.get(IsoFields.WEEK_OF_WEEK_BASED_YEAR)
 
@@ -30,7 +34,7 @@ object DateMath {
      * colonne), puis les jours du mois, complétées par des `null` jusqu'à un multiple de 7.
      */
     fun monthCells(month: YearMonth): List<LocalDate?> {
-        val lead = month.atDay(1).dayOfWeek.value - 1
+        val lead = (month.atDay(1).dayOfWeek.value - firstDay.value + 7) % 7
         val cells = ArrayList<LocalDate?>(42)
         repeat(lead) { cells.add(null) }
         for (day in 1..month.lengthOfMonth()) cells.add(month.atDay(day))
@@ -38,8 +42,15 @@ object DateMath {
         return cells
     }
 
-    /** Initiales des jours, du lundi au dimanche. */
-    val dayLetters = listOf("L", "M", "M", "J", "V", "S", "D")
+    private val letters = listOf("L", "M", "M", "J", "V", "S", "D")
+
+    /** Jours de la semaine dans l'ordre d'affichage. */
+    fun weekOrder(): List<DayOfWeek> = List(7) { firstDay.plus(it.toLong()) }
+
+    /** Initiales des jours dans l'ordre d'affichage. */
+    val dayLetters: List<String> get() = weekOrder().map { letters[it.value - 1] }
+
+    fun isWeekend(d: DayOfWeek): Boolean = d == DayOfWeek.SATURDAY || d == DayOfWeek.SUNDAY
 
     private fun cap(s: String) = s.replaceFirstChar { it.titlecase(FR) }
 

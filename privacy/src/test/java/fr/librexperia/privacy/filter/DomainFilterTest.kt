@@ -42,6 +42,8 @@ class DomainFilterTest {
         // beacons.gvt2.com est plus précis que gvt2.com (protégé)
         assertTrue(strict.decide("beacons.gvt2.com").blocked)
         assertFalse(strict.decide("r1---sn-x.gvt2.com").blocked)
+        assertTrue(strict.decide("dns.google").blocked)
+        assertFalse(f.decide("dns.google").blocked)
     }
 
     @Test fun categorieDesactivee() {

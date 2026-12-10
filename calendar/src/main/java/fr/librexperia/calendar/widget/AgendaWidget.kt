@@ -92,7 +92,7 @@ class AgendaWidget : GlanceAppWidget() {
         val today = LocalDate.now()
         val now = System.currentTimeMillis()
         val events = if (repo.canRead()) {
-            repo.occurrences(today, today.plusDays(14), settings.hidden)
+            repo.occurrences(today, today.plusDays(14), settings.hidden, includeDeclined = settings.showDeclined)
                 .filter { it.end > now || (it.allDay && !it.endDay.isBefore(today)) }
                 .take(12)
         } else emptyList()

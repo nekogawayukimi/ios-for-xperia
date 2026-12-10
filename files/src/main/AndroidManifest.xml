@@ -46,6 +46,21 @@
             </intent-filter>
         </activity>
 
+        <!-- « Choisir un fichier » pour les autres apps (pièces jointes, imports). -->
+        <activity
+            android:name=".PickActivity"
+            android:exported="true"
+            android:label="@string/app_name"
+            android:windowSoftInputMode="adjustResize"
+            android:configChanges="orientation|screenSize|screenLayout|smallestScreenSize|uiMode|keyboardHidden">
+            <intent-filter>
+                <action android:name="android.intent.action.GET_CONTENT" />
+                <category android:name="android.intent.category.DEFAULT" />
+                <category android:name="android.intent.category.OPENABLE" />
+                <data android:mimeType="*/*" />
+            </intent-filter>
+        </activity>
+
         <!-- « Enregistrer dans Fichiers » depuis le menu de partage des autres apps. -->
         <activity
             android:name=".ReceiveActivity"
