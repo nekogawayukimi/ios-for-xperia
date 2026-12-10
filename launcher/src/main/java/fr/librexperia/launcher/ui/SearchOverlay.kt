@@ -1,5 +1,8 @@
+@file:OptIn(androidx.compose.foundation.layout.ExperimentalLayoutApi::class)
+
 package fr.librexperia.launcher.ui
 
+import androidx.compose.foundation.layout.statusBarsIgnoringVisibility
 import android.Manifest
 import android.content.Context
 import android.content.Intent
@@ -147,7 +150,7 @@ fun SearchOverlay(prefs: LauncherPrefs, entries: List<AppEntry>, progress: () ->
     }
 
     OverlayScaffold(progress = progress, onClose = onClose, dim = 0.5f, closeOnTap = false) {
-        Column(Modifier.fillMaxSize().windowInsetsPadding(WindowInsets.statusBars).windowInsetsPadding(WindowInsets.ime)) {
+        Column(Modifier.fillMaxSize().windowInsetsPadding(WindowInsets.statusBarsIgnoringVisibility).windowInsetsPadding(WindowInsets.ime)) {
             Row(Modifier.padding(horizontal = 16.dp, vertical = 10.dp), verticalAlignment = Alignment.CenterVertically) {
                 SearchField(
                     value = query,

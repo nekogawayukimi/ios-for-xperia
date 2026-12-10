@@ -175,6 +175,10 @@ fun LockScreen(onUnlock: () -> Unit, onLaunch: (Intent) -> Unit) {
     val showPrivate = remember {
         runCatching { Settings.Secure.getInt(context.contentResolver, "lock_screen_allow_private_notifications", 1) == 1 }.getOrDefault(true)
     }
+    // Notifications masquées sur l'écran verrouillé si Android le demande.
+    val showNotifications = remember {
+        runCatching { Settings.Secure.getInt(context.contentResolver, "lock_screen_show_notifications", 1) == 1 }.getOrDefault(true)
+    }
     val camera = remember { context.getSystemService(CameraManager::class.java) }
     var torch by remember { mutableStateOf(false) }
     val scope = rememberCoroutineScope()
@@ -216,7 +220,7 @@ fun LockScreen(onUnlock: () -> Unit, onLaunch: (Intent) -> Unit) {
                 Row(Modifier.padding(top = 8.dp), horizontalArrangement = Arrangement.spacedBy(22.dp)) {
                     RoundWidget(LibreIcons.Battery, "${battery.percent} %", if (battery.charging) "En charge" else "Batterie")
                     RoundWidget(LibreIcons.Alarm, nextAlarm?.let { hhmm(it) } ?: "—", "Alarme")
-                    RoundWidget(LibreIcons.Calendar, nextEvent?.let { if (it.allDay) "Jour" else hhmm(it.begin) } ?: "—", nextEvent?.title ?: "Agenda")
+                    RoundWidget(LibreIcons.Calendar, nextEvent?.let { if (it.allDay) "Jour" else hhmm(it.begin) } ?: "—", nextEvent?.title?.takeIf { showPrivate } ?: "Agenda")
                 }
                 LazyColumn(
                     Modifier.weight(1f).fillMaxWidth(),
@@ -224,8 +228,10 @@ fun LockScreen(onUnlock: () -> Unit, onLaunch: (Intent) -> Unit) {
                     verticalArrangement = Arrangement.spacedBy(10.dp),
                 ) {
                     media?.let { m -> item { MediaCard(m) } }
-                    items(notifications.take(6), key = { it.key }) { n ->
-                        NotificationCard(n, hideContent = !showPrivate || n.isSensitive) { onUnlock() }
+                    // Pas de notification « secrète », pas de réponse rapide sans déverrouillage.
+                    val visible = if (showNotifications) notifications.filterNot { it.isSecret }.take(6) else emptyList()
+                    items(visible, key = { it.key }) { n ->
+                        NotificationCard(n, hideContent = !showPrivate || n.isSensitive, allowReply = false) { onUnlock() }
                     }
                 }
                 Row(

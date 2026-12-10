@@ -2,6 +2,7 @@
 <resources>
     <string name="app_name">Libre Xperia</string>
     <string name="settings_title">Réglages de Libre Xperia</string>
+    <string name="settings_icon_label">Réglages Libre Xperia</string>
     <string name="lock_channel">Écran de verrouillage</string>
     <string name="lock_running">Couche d\'écran de verrouillage active</string>
 </resources>

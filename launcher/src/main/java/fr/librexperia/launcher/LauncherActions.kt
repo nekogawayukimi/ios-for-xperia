@@ -21,12 +21,17 @@ import fr.librexperia.launcher.data.AppKey
 object LauncherActions {
 
     /**
-     * Android réserve l'animation exacte au launcher système : on utilise
-     * makeClipRevealAnimation depuis les bornes de l'icône, visuellement très proche.
+     * Zoom d'ouverture : la fenêtre de l'app grandit depuis les bornes exactes de
+     * l'icône (makeScaleUpAnimation), comme le zoom d'iOS. Le zoom inverse à la
+     * fermeture est dessiné par le launcher lui-même (voir ZoomBackOverlay).
      */
     fun revealOptions(view: View?, bounds: Rect?): Bundle? {
-        if (view == null || bounds == null) return null
-        return ActivityOptions.makeClipRevealAnimation(view, bounds.left, bounds.top, bounds.width(), bounds.height()).toBundle()
+        if (view == null || bounds == null || bounds.isEmpty) return null
+        val loc = IntArray(2)
+        view.getLocationInWindow(loc)
+        return ActivityOptions.makeScaleUpAnimation(
+            view, bounds.left - loc[0], bounds.top - loc[1], bounds.width(), bounds.height(),
+        ).toBundle()
     }
 
     fun launch(context: Context, key: AppKey, view: View? = null, bounds: Rect? = null): Boolean {

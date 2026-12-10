@@ -1,5 +1,8 @@
+@file:OptIn(androidx.compose.foundation.layout.ExperimentalLayoutApi::class)
+
 package fr.librexperia.launcher.ui
 
+import androidx.compose.foundation.layout.statusBarsIgnoringVisibility
 import android.Manifest
 import android.content.BroadcastReceiver
 import android.content.ContentUris
@@ -171,7 +174,7 @@ fun TodayView(prefs: LauncherPrefs, onSearch: () -> Unit) {
     }
 
     LazyColumn(
-        Modifier.fillMaxSize().windowInsetsPadding(WindowInsets.statusBars),
+        Modifier.fillMaxSize().windowInsetsPadding(WindowInsets.statusBarsIgnoringVisibility),
         contentPadding = androidx.compose.foundation.layout.PaddingValues(start = 16.dp, end = 16.dp, top = 12.dp, bottom = 140.dp),
         verticalArrangement = Arrangement.spacedBy(14.dp),
     ) {

@@ -1,5 +1,8 @@
+@file:OptIn(androidx.compose.foundation.layout.ExperimentalLayoutApi::class)
+
 package fr.librexperia.launcher.settings
 
+import androidx.compose.foundation.layout.statusBarsIgnoringVisibility
 import android.Manifest
 import androidx.activity.compose.rememberLauncherForActivityResult
 import androidx.activity.result.contract.ActivityResultContracts
@@ -101,7 +104,7 @@ fun OnboardingScreen(onDone: () -> Unit) {
         Modifier
             .fillMaxSize()
             .background(Libre.colors.background)
-            .windowInsetsPadding(WindowInsets.statusBars)
+            .windowInsetsPadding(WindowInsets.statusBarsIgnoringVisibility)
             .windowInsetsPadding(WindowInsets.navigationBars)
             .verticalScroll(rememberScrollState())
             .padding(vertical = 24.dp),

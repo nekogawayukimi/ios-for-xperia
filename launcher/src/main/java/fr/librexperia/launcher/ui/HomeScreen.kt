@@ -1,11 +1,15 @@
+@file:OptIn(androidx.compose.foundation.layout.ExperimentalLayoutApi::class)
+
 package fr.librexperia.launcher.ui
 
+import androidx.compose.foundation.layout.statusBarsIgnoringVisibility
 import android.content.Context
 import android.os.VibrationEffect
 import android.os.Vibrator
 import androidx.activity.compose.BackHandler
 import androidx.compose.animation.core.Animatable
 import androidx.compose.animation.core.FastOutSlowInEasing
+import androidx.compose.animation.core.animateDpAsState
 import androidx.compose.animation.core.animateFloatAsState
 import androidx.compose.animation.core.tween
 import androidx.compose.foundation.Image
@@ -38,6 +42,7 @@ import androidx.compose.runtime.Composable
 import androidx.compose.runtime.CompositionLocalProvider
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.collectAsState
+import androidx.compose.runtime.derivedStateOf
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableLongStateOf
 import androidx.compose.runtime.mutableStateOf
@@ -46,11 +51,12 @@ import androidx.compose.runtime.rememberCoroutineScope
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
-import androidx.compose.ui.draw.blur
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.draw.shadow
 import androidx.compose.ui.geometry.Offset
+import androidx.compose.ui.graphics.BlurEffect
 import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.graphics.TileMode
 import androidx.compose.ui.graphics.graphicsLayer
 import androidx.compose.ui.input.pointer.positionChange
 import androidx.compose.ui.input.pointer.pointerInput
@@ -134,8 +140,23 @@ fun HomeScreen(prefs: LauncherPrefs, state: HomeState, events: SharedFlow<HomeEv
         }
     }
 
-    // Retour sur l'accueil : cascade des icônes et fond qui se dé-zoome.
+    // Zoom de l'accueil : grossit quand une app s'ouvre, revient à 100 % au retour.
     val wallpaperZoom = remember { Animatable(1f) }
+    val homeZoom = remember { Animatable(1f) }
+    val zoomBackProgress = remember { Animatable(0f) }
+    LaunchedEffect(state.launchTick) {
+        if (state.launchTick == 0 || reduceMotion) return@LaunchedEffect
+        if (state.lastLaunch != null) {
+            launch { wallpaperZoom.animateTo(1.06f, tween(380, easing = FastOutSlowInEasing)) }
+            homeZoom.animateTo(1.12f, tween(380, easing = FastOutSlowInEasing))
+            // Sécurité : si l'accueil garde le focus (app non ouverte), on revient à 100 %.
+            delay(1500)
+            if (view.hasWindowFocus() && state.lastLaunch != null) state.cancelLaunch()
+        } else {
+            launch { wallpaperZoom.animateTo(1f, LibreMotion.zoom()) }
+            homeZoom.animateTo(1f, LibreMotion.zoom())
+        }
+    }
     LaunchedEffect(Unit) {
         events.collect { e ->
             when (e) {
@@ -151,10 +172,27 @@ fun HomeScreen(prefs: LauncherPrefs, state: HomeState, events: SharedFlow<HomeEv
                     }
                 }
                 HomeEvent.ReturnedFromApp -> {
-                    state.returnTick++
-                    if (!reduceMotion) {
-                        wallpaperZoom.snapTo(1.08f)
-                        wallpaperZoom.animateTo(1f, tween(350, easing = FastOutSlowInEasing))
+                    val rec = state.lastLaunch
+                    state.lastLaunch = null
+                    if (reduceMotion) {
+                        homeZoom.snapTo(1f); wallpaperZoom.snapTo(1f)
+                    } else if (rec != null) {
+                        // Zoom inverse : l'app se referme dans son icône, l'accueil se resserre.
+                        state.zoomBack = rec
+                        zoomBackProgress.snapTo(0f)
+                        scope.launch { if (homeZoom.value < 1.06f) homeZoom.snapTo(1.12f); homeZoom.animateTo(1f, LibreMotion.zoom()) }
+                        scope.launch { if (wallpaperZoom.value < 1.03f) wallpaperZoom.snapTo(1.06f); wallpaperZoom.animateTo(1f, LibreMotion.zoom()) }
+                        scope.launch {
+                            zoomBackProgress.animateTo(1f, LibreMotion.zoom())
+                            if (state.zoomBack === rec) state.zoomBack = null
+                        }
+                    } else {
+                        state.returnTick++
+                        scope.launch {
+                            homeZoom.snapTo(1f)
+                            wallpaperZoom.snapTo(1.08f)
+                            wallpaperZoom.animateTo(1f, tween(350, easing = FastOutSlowInEasing))
+                        }
                     }
                 }
             }
@@ -315,7 +353,8 @@ fun HomeScreen(prefs: LauncherPrefs, state: HomeState, events: SharedFlow<HomeEv
                 if (!state.editMode) {
                     when (item) {
                         is HomeItem.App -> {
-                            LauncherActions.launch(context, item.key, view, state.boundsRect(item.id))
+                            state.recordLaunch(item.id, item.key)
+                            if (!LauncherActions.launch(context, item.key, view, state.boundsRect(item.id))) state.cancelLaunch()
                             scope.launch { app.settings.recordLaunch(item.key) }
                         }
                         is HomeItem.Folder -> state.openFolderId = item.id
@@ -367,6 +406,23 @@ fun HomeScreen(prefs: LauncherPrefs, state: HomeState, events: SharedFlow<HomeEv
         SwipeAction.SystemShade, SwipeAction.None -> null
     }
 
+    // Dock : visible sur les pages d'accueil, s'efface en glissant vers Aujourd'hui ou la Bibliothèque.
+    fun dockHidden(): Float {
+        val f = pagerState.currentPage + pagerState.currentPageOffsetFraction
+        return ((1f - f).coerceAtLeast(0f) + (f - homePageCount).coerceAtLeast(0f)).coerceIn(0f, 1f)
+    }
+    val dockVisible by remember(homePageCount) { derivedStateOf { dockHidden() < 0.98f } }
+    val dockLayer: androidx.compose.ui.graphics.GraphicsLayerScope.() -> Unit = {
+        val h = dockHidden()
+        alpha = 1f - h
+        translationY = h * 60.dp.toPx()
+    }
+    val libraryActive by remember(libraryPage) {
+        derivedStateOf { pagerState.currentPage == libraryPage && !pagerState.isScrollInProgress }
+    }
+    // Mode édition : la grille descend sous les boutons « Personnaliser » et « OK ».
+    val editInset by animateDpAsState(if (state.editMode) 52.dp else 0.dp, LibreMotion.move(), label = "editInset")
+
     val backdrop = wallpaper?.backdrop
     val glassStyle = GlassStyle.onWallpaper(prefs.glassAlpha, tint = if (prefs.iconStyle.name == "Tinted") Color(prefs.tintColor).copy(alpha = 0.18f) else Color.Transparent)
 
@@ -378,6 +434,24 @@ fun HomeScreen(prefs: LauncherPrefs, state: HomeState, events: SharedFlow<HomeEv
                 .pointerInput(prefs.swipeCenter, prefs.swipeLeft, prefs.swipeRight) {
                     awaitEachGesture {
                         val down = awaitFirstDown(requireUnconsumed = false)
+                        if (state.editMode && !state.anyOverlay && state.drag == null) {
+                            // Comme sur iOS : un simple toucher hors des icônes valide la disposition.
+                            var moved = false
+                            var dragged = false
+                            var up: androidx.compose.ui.input.pointer.PointerInputChange? = null
+                            while (true) {
+                                val ev = awaitPointerEvent()
+                                if (state.drag != null) dragged = true
+                                val ch = ev.changes.firstOrNull { it.id == down.id } ?: break
+                                if ((ch.position - down.position).getDistance() > touchSlop) moved = true
+                                if (!ch.pressed) { up = ch; break }
+                            }
+                            val u = up
+                            if (u != null && !moved && !dragged && !u.isConsumed && u.uptimeMillis - down.uptimeMillis < 450) {
+                                state.editMode = false
+                            }
+                            return@awaitEachGesture
+                        }
                         if (state.anyOverlay || state.drag != null || state.editMode) return@awaitEachGesture
                         val start = down.position
                         var total = Offset.Zero
@@ -431,7 +505,6 @@ fun HomeScreen(prefs: LauncherPrefs, state: HomeState, events: SharedFlow<HomeEv
                     }
                 },
         ) {
-            val progress = overlayProgress.value
             val homeAlpha by animateFloatAsState(if (state.openFolderId != null || state.contextMenu != null) 0.55f else 1f, tween(200), label = "homeAlpha")
 
             // Fond d'écran (parallaxe et dé-zoom au retour).
@@ -444,10 +517,14 @@ fun HomeScreen(prefs: LauncherPrefs, state: HomeState, events: SharedFlow<HomeEv
                     modifier = Modifier
                         .fillMaxSize()
                         .graphicsLayer {
-                            val s = wallpaperZoom.value * (1f + 0.04f * progress)
+                            // Parallaxe bornée à ±12 dp, et image agrandie d'autant : aucun bord noir.
+                            val range = 12.dp.toPx()
+                            val cover = 1f + (2 * range) / size.width
+                            val s = wallpaperZoom.value * (1f + 0.04f * overlayProgress.value) * cover
                             scaleX = s; scaleY = s
                             val pageF = pagerState.currentPage + pagerState.currentPageOffsetFraction
-                            translationX = -(pageF - 1f) * 6.dp.toPx()
+                            val t = if (pageCount > 1) pageF / (pageCount - 1) else 0.5f
+                            translationX = -(t - 0.5f) * 2 * range
                         },
                 )
             }
@@ -456,11 +533,16 @@ fun HomeScreen(prefs: LauncherPrefs, state: HomeState, events: SharedFlow<HomeEv
                 Modifier
                     .fillMaxSize()
                     .graphicsLayer {
-                        val s = 1f - 0.06f * progress
+                        val p = overlayProgress.value
+                        val z = homeZoom.value
+                        val s = (1f - 0.06f * p) * z
                         scaleX = s; scaleY = s
-                        alpha = homeAlpha * (1f - 0.6f * progress)
-                    }
-                    .then(if (progress > 0.01f && !reduceMotion) Modifier.blur((progress * 24).dp) else Modifier),
+                        alpha = homeAlpha * (1f - 0.6f * p) * (1f - (z - 1f) * 4f).coerceIn(0f, 1f)
+                        renderEffect = if (p > 0.01f && !reduceMotion) {
+                            val r = p * 24.dp.toPx()
+                            BlurEffect(r, r, TileMode.Decal)
+                        } else null
+                    },
             ) {
                 HorizontalPager(
                     state = pagerState,
@@ -471,27 +553,32 @@ fun HomeScreen(prefs: LauncherPrefs, state: HomeState, events: SharedFlow<HomeEv
                 ) { page ->
                     when {
                         page == 0 -> TodayView(prefs = prefs, onSearch = { openOverlay(Overlay.Search) })
-                        page == libraryPage -> AppLibrary(prefs = prefs, state = state, entries = apps, onAddToHome = { key ->
+                        page == libraryPage -> AppLibrary(prefs = prefs, state = state, entries = apps, active = libraryActive, onAddToHome = { key ->
                             app.layout.update { LayoutOps.addToHome(it, key, prefs.capacity) }
                         })
                         else -> Column(
                             Modifier
                                 .fillMaxSize()
-                                .windowInsetsPadding(WindowInsets.statusBars)
-                                .padding(top = 18.dp, bottom = 196.dp)
-                                .padding(horizontal = 10.dp),
+                                .windowInsetsPadding(WindowInsets.statusBarsIgnoringVisibility)
+                                .padding(top = 18.dp + editInset, bottom = 196.dp)
+                                .padding(horizontal = 20.dp),
                         ) {
                             HomePageGrid(page - 1, previewPage(page - 1), env)
                         }
                     }
                 }
 
-                // Bouton « Rechercher » ou points de pages, au-dessus du dock.
-                Box(
+                // Barre d'état façon iOS (la barre d'Android est masquée sur l'accueil).
+                StatusHeader(Modifier.align(Alignment.TopCenter))
+
+                // Bouton « Rechercher » ou points de pages, au-dessus du dock
+                // (masqués sur Aujourd'hui et sur la Bibliothèque, comme sur iOS).
+                if (dockVisible) Box(
                     Modifier
                         .align(Alignment.BottomCenter)
                         .windowInsetsPadding(WindowInsets.navigationBars)
-                        .padding(bottom = 136.dp),
+                        .padding(bottom = 136.dp)
+                        .graphicsLayer(dockLayer),
                 ) {
                     val onHomePage = pagerState.currentPage in 1..homePageCount
                     if (state.editMode || !prefs.showSearchButton) {
@@ -502,8 +589,9 @@ fun HomeScreen(prefs: LauncherPrefs, state: HomeState, events: SharedFlow<HomeEv
                 }
 
                 // Dock flottant en verre.
-                Box(
+                if (dockVisible) Box(
                     Modifier
+                        .graphicsLayer(dockLayer)
                         .align(Alignment.BottomCenter)
                         .windowInsetsPadding(WindowInsets.navigationBars)
                         .padding(start = 12.dp, end = 12.dp, bottom = 24.dp)
@@ -539,7 +627,7 @@ fun HomeScreen(prefs: LauncherPrefs, state: HomeState, events: SharedFlow<HomeEv
                     Row(
                         Modifier
                             .align(Alignment.TopCenter)
-                            .windowInsetsPadding(WindowInsets.statusBars)
+                            .windowInsetsPadding(WindowInsets.statusBarsIgnoringVisibility)
                             .padding(top = 6.dp, start = 16.dp, end = 16.dp)
                             .fillMaxWidth(),
                         horizontalArrangement = Arrangement.spacedBy(8.dp),
@@ -549,6 +637,10 @@ fun HomeScreen(prefs: LauncherPrefs, state: HomeState, events: SharedFlow<HomeEv
                         GlassPillButton("OK", onClick = { state.editMode = false })
                     }
                 }
+            }
+
+            state.zoomBack?.let { rec ->
+                ZoomBackOverlay(rec, state, prefs, progress = { zoomBackProgress.value })
             }
 
             // Panneaux plein écran.
@@ -568,7 +660,8 @@ fun HomeScreen(prefs: LauncherPrefs, state: HomeState, events: SharedFlow<HomeEv
                     onClose = { state.openFolderId = null },
                     onRename = { name -> app.layout.update { LayoutOps.renameFolder(it, folder.id, name) } },
                     onLaunch = { key, id ->
-                        LauncherActions.launch(context, key, view, state.boundsRect(id))
+                        state.recordLaunch(id, key)
+                        if (!LauncherActions.launch(context, key, view, state.boundsRect(id))) state.cancelLaunch()
                         scope.launch { app.settings.recordLaunch(key) }
                     },
                     onTakeOut = { key -> app.layout.update { LayoutOps.takeOutOfFolder(it, folder.id, key) } },

@@ -317,12 +317,13 @@ fun GlassSlider(
     trackColor: Color = Color.White.copy(alpha = 0.18f),
     fillColor: Color = Color.White,
     iconTint: Color = Color(0xFF6B6E78),
+    cornerRadius: Dp = 22.dp,
 ) {
     val current by rememberUpdatedState(value)
     val onChange by rememberUpdatedState(onValueChange)
     BoxWithConstraints(
         modifier
-            .clip(RoundedCornerShape(22.dp))
+            .clip(RoundedCornerShape(cornerRadius))
             .background(trackColor)
             .pointerInput(vertical) {
                 detectTapGestures { o ->

@@ -1,5 +1,8 @@
+@file:OptIn(androidx.compose.foundation.layout.ExperimentalLayoutApi::class)
+
 package fr.librexperia.launcher.ui
 
+import androidx.compose.foundation.layout.statusBarsIgnoringVisibility
 import android.app.RemoteInput
 import android.content.Intent
 import android.os.Bundle
@@ -75,7 +78,7 @@ fun relativeTime(t: Long, now: Long = System.currentTimeMillis()): String {
 
 /** Carte de notification : balayer pour effacer, toucher pour ouvrir, réponse rapide. */
 @Composable
-fun NotificationCard(n: LibreNotification, hideContent: Boolean = false, onOpen: () -> Unit) {
+fun NotificationCard(n: LibreNotification, hideContent: Boolean = false, allowReply: Boolean = true, onOpen: () -> Unit) {
     val context = LocalContext.current
     val scope = rememberCoroutineScope()
     val dx = remember(n.key) { Animatable(0f) }
@@ -122,7 +125,7 @@ fun NotificationCard(n: LibreNotification, hideContent: Boolean = false, onOpen:
             style = Libre.type.callout, color = Color.White.copy(alpha = 0.9f), maxLines = if (replying) 6 else 3, overflow = TextOverflow.Ellipsis,
         )
         val action = n.replyAction
-        if (action != null && !hideContent) {
+        if (action != null && !hideContent && allowReply) {
             if (!replying) {
                 Text("Répondre", style = Libre.type.callout.copy(fontWeight = FontWeight.SemiBold), color = Color(0xFF7FB2FF), modifier = Modifier.padding(top = 4.dp).clickable { replying = true })
             } else {
@@ -163,7 +166,7 @@ fun NotificationCenter(progress: () -> Float, onClose: () -> Unit) {
     var expanded by remember { mutableStateOf(setOf<String>()) }
     OverlayScaffold(progress = progress, onClose = onClose, dim = 0.55f, closeOnTap = false) {
         LazyColumn(
-            Modifier.fillMaxSize().windowInsetsPadding(WindowInsets.statusBars).windowInsetsPadding(WindowInsets.ime),
+            Modifier.fillMaxSize().windowInsetsPadding(WindowInsets.statusBarsIgnoringVisibility).windowInsetsPadding(WindowInsets.ime),
             contentPadding = PaddingValues(start = 14.dp, end = 14.dp, top = 24.dp, bottom = 80.dp),
             verticalArrangement = Arrangement.spacedBy(10.dp),
         ) {

@@ -15,6 +15,8 @@ dependencies {
     implementation(project(":core:design"))
     implementation(project(":core:data"))
     implementation(libs.androidx.lifecycle.service)
+    // Compile à l'installation les profils de démarrage fournis par Compose (APK installés hors Play Store).
+    implementation(libs.androidx.profileinstaller)
     testImplementation(libs.junit)
     testImplementation(libs.json)
 }

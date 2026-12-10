@@ -2,6 +2,8 @@ package fr.librexperia.launcher
 
 import android.content.Intent
 import android.os.Bundle
+import android.view.WindowInsets
+import android.view.WindowInsetsController
 import androidx.activity.ComponentActivity
 import androidx.activity.SystemBarStyle
 import androidx.activity.compose.setContent
@@ -60,6 +62,19 @@ class MainActivity : ComponentActivity() {
                 }
             }
         }
+    }
+
+    /** Masque la barre d'état d'Android sur l'accueil : elle réapparaît en balayant depuis le haut. */
+    private fun hideSystemStatusBar() {
+        window.insetsController?.let {
+            it.systemBarsBehavior = WindowInsetsController.BEHAVIOR_SHOW_TRANSIENT_BARS_BY_SWIPE
+            it.hide(WindowInsets.Type.statusBars())
+        }
+    }
+
+    override fun onWindowFocusChanged(hasFocus: Boolean) {
+        super.onWindowFocusChanged(hasFocus)
+        if (hasFocus) hideSystemStatusBar()
     }
 
     override fun onNewIntent(intent: Intent) {

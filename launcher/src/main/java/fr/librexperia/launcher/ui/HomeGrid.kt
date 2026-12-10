@@ -42,19 +42,21 @@ class GridEnv(
 fun HomePageGrid(pageIndex: Int, items: List<HomeItem>, env: GridEnv, modifier: Modifier = Modifier) {
     val prefs = env.prefs
     val iconSize = if (prefs.largeIcons) 70.dp else 62.dp
-    BoxWithConstraints(
-        modifier
-            .fillMaxSize()
-            .onGloballyPositioned { env.state.pageGridBounds[pageIndex] = it.boundsInWindow() },
-    ) {
-        val rowH = maxHeight / prefs.rows
+    BoxWithConstraints(modifier.fillMaxSize()) {
+        // Pas de rangée fixe, comme sur iOS : icône + libellé + ~26 dp d'écart.
+        // L'espace restant reste libre en bas au lieu d'écarter les rangées.
+        val pitch = iconSize + 12.dp + 16.dp + 26.dp
+        val rowH = minOf(maxHeight / prefs.rows, pitch)
         val cols = prefs.columns
         val drag = env.state.drag
         LazyVerticalGrid(
             columns = GridCells.Fixed(cols),
             userScrollEnabled = false,
             contentPadding = PaddingValues(0.dp),
-            modifier = Modifier.fillMaxSize(),
+            modifier = Modifier
+                .fillMaxWidth()
+                .height(rowH * prefs.rows)
+                .onGloballyPositioned { env.state.pageGridBounds[pageIndex] = it.boundsInWindow() },
         ) {
             itemsIndexed(items, key = { _, it -> it.id }) { index, item ->
                 Box(
@@ -147,6 +149,8 @@ fun HomeItemView(
 data class GridHit(val index: Int, val centerOfIndex: Int?)
 
 fun hitTestGrid(bounds: Rect, finger: Offset, cols: Int, rows: Int, count: Int, centerRadius: Float): GridHit? {
+    // Sous la dernière rangée (zone libre de la page) : dépôt en fin de page.
+    if (finger.y >= bounds.bottom && finger.x in bounds.left..bounds.right) return GridHit(count, null)
     if (!bounds.contains(finger)) return null
     val cellW = bounds.width / cols
     val cellH = bounds.height / rows

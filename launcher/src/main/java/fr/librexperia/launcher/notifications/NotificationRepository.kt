@@ -26,6 +26,7 @@ data class LibreNotification(
     val smallIcon: Icon?,
     val replyAction: Notification.Action?,
     val isSensitive: Boolean,
+    val isSecret: Boolean = false,
 )
 
 data class MediaInfo(
@@ -81,6 +82,7 @@ object NotificationRepository {
                 smallIcon = n.smallIcon,
                 replyAction = n.actions?.firstOrNull { a -> a.remoteInputs?.isNotEmpty() == true },
                 isSensitive = n.visibility == Notification.VISIBILITY_PRIVATE || n.visibility == Notification.VISIBILITY_SECRET,
+                isSecret = n.visibility == Notification.VISIBILITY_SECRET,
             )
         }.sortedByDescending { it.time }
         _notifications.value = list

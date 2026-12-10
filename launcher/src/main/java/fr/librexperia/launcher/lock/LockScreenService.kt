@@ -100,6 +100,8 @@ class LockScreenService : Service() {
 
 class BootReceiver : BroadcastReceiver() {
     override fun onReceive(context: Context, intent: Intent) {
+        // N'accepte que les diffusions système protégées (aucune app tierce ne peut les émettre).
+        if (intent.action != Intent.ACTION_BOOT_COMPLETED && intent.action != Intent.ACTION_MY_PACKAGE_REPLACED) return
         val pending = goAsync()
         CoroutineScope(Dispatchers.Default).launch {
             try {

@@ -69,10 +69,10 @@ class LauncherSettings(private val context: Context) {
     private fun Preferences.toPrefs(): LauncherPrefs {
         val d = LauncherPrefs()
         return LauncherPrefs(
-            columns = this[K.COLUMNS] ?: d.columns,
+            columns = (this[K.COLUMNS] ?: d.columns).coerceIn(3, 6),
             iconStyle = this[K.ICON_STYLE]?.let { enumOr(it, d.iconStyle) } ?: d.iconStyle,
             largeIcons = this[K.LARGE_ICONS] ?: d.largeIcons,
-            glassAlpha = this[K.GLASS] ?: d.glassAlpha,
+            glassAlpha = (this[K.GLASS] ?: d.glassAlpha).coerceIn(0.08f, 0.70f),
             tintColor = this[K.TINT] ?: d.tintColor,
             themeMode = this[CommonKeys.THEME_MODE]?.let { enumOr(it, d.themeMode) } ?: d.themeMode,
             newAppsOnHome = this[K.NEW_APPS] ?: d.newAppsOnHome,
@@ -139,20 +139,21 @@ class LauncherSettings(private val context: Context) {
 
     suspend fun importJson(o: JSONObject) {
         store.edit {
-            if (o.has("columns")) it[K.COLUMNS] = o.getInt("columns")
+            // Fichier importé = donnée externe : chaque valeur est bornée ou vérifiée.
+            if (o.has("columns")) it[K.COLUMNS] = o.getInt("columns").coerceIn(3, 6)
             if (o.has("iconStyle")) it[K.ICON_STYLE] = o.getString("iconStyle")
             if (o.has("largeIcons")) it[K.LARGE_ICONS] = o.getBoolean("largeIcons")
-            if (o.has("glassAlpha")) it[K.GLASS] = o.getDouble("glassAlpha").toFloat()
+            if (o.has("glassAlpha")) it[K.GLASS] = o.getDouble("glassAlpha").toFloat().coerceIn(0.08f, 0.70f)
             if (o.has("tintColor")) it[K.TINT] = o.getInt("tintColor")
             if (o.has("themeMode")) it[CommonKeys.THEME_MODE] = o.getString("themeMode")
             if (o.has("newAppsOnHome")) it[K.NEW_APPS] = o.getBoolean("newAppsOnHome")
             if (o.has("badges")) it[K.BADGES] = o.getBoolean("badges")
             if (o.has("showSearchButton")) it[K.SEARCH_BUTTON] = o.getBoolean("showSearchButton")
-            if (o.has("wallpaper")) it[K.WALLPAPER] = o.getString("wallpaper")
+            if (o.has("wallpaper")) o.getString("wallpaper").takeIf { w -> w.length < 64 && w.matches(Regex("[a-z0-9_:-]+")) }?.let { w -> it[K.WALLPAPER] = w }
             if (o.has("swipeCenter")) it[K.SWIPE_CENTER] = o.getString("swipeCenter")
             if (o.has("swipeRight")) it[K.SWIPE_RIGHT] = o.getString("swipeRight")
             if (o.has("swipeLeft")) it[K.SWIPE_LEFT] = o.getString("swipeLeft")
-            if (o.has("searchEngine")) it[K.ENGINE] = o.getString("searchEngine")
+            if (o.has("searchEngine")) o.getString("searchEngine").takeIf { e -> e in setOf("google", "duckduckgo", "qwant", "ecosia", "bing") }?.let { e -> it[K.ENGINE] = e }
         }
     }
 }

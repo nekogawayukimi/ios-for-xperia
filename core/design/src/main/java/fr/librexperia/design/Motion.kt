@@ -22,6 +22,9 @@ object LibreMotion {
     /** Ressort par défaut des panneaux : amortissement 0,8, raideur moyenne. */
     fun <T> panel(): SpringSpec<T> = spring(dampingRatio = 0.8f, stiffness = Spring.StiffnessMedium)
 
+    /** Zoom d'ouverture et zoom inverse des apps : ressort sans rebond visible. */
+    fun <T> zoom(): SpringSpec<T> = spring(dampingRatio = 0.9f, stiffness = 260f)
+
     /** Pastille : rebond marqué (0 → 125 % → 100 %). */
     fun <T> badge(): SpringSpec<T> = spring(dampingRatio = 0.45f, stiffness = 600f)
 }

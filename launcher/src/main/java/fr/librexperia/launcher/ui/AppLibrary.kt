@@ -1,4 +1,11 @@
+@file:OptIn(androidx.compose.foundation.layout.ExperimentalLayoutApi::class)
+
 package fr.librexperia.launcher.ui
+
+import androidx.compose.foundation.layout.statusBarsIgnoringVisibility
+import androidx.compose.runtime.LaunchedEffect
+import androidx.compose.ui.platform.LocalFocusManager
+import androidx.compose.ui.platform.LocalSoftwareKeyboardController
 
 import androidx.compose.foundation.ExperimentalFoundationApi
 import androidx.compose.foundation.background
@@ -90,16 +97,27 @@ fun normalized(s: String): String =
 /** Bibliothèque d'apps, après la dernière page d'accueil. */
 @OptIn(ExperimentalFoundationApi::class)
 @Composable
-fun AppLibrary(prefs: LauncherPrefs, state: HomeState, entries: List<AppEntry>, onAddToHome: (AppKey) -> Unit) {
+fun AppLibrary(prefs: LauncherPrefs, state: HomeState, entries: List<AppEntry>, active: Boolean, onAddToHome: (AppKey) -> Unit) {
     val context = LocalContext.current
     val view = LocalView.current
     val scope = rememberCoroutineScope()
     var query by remember { mutableStateOf("") }
     var listMode by remember { mutableStateOf(false) }
     val groups = remember(entries, prefs.launchCounts) { libraryGroups(entries, prefs) }
+    val focusManager = LocalFocusManager.current
+    val keyboard = LocalSoftwareKeyboardController.current
+    // En quittant la Bibliothèque : le champ perd le focus et le clavier se ferme.
+    LaunchedEffect(active) {
+        if (!active) {
+            focusManager.clearFocus(force = true)
+            keyboard?.hide()
+            if (query.isEmpty()) listMode = false
+        }
+    }
 
     fun launch(e: AppEntry) {
-        LauncherActions.launch(context, e.key, view, state.boundsRect("lib:" + e.key.encode()))
+        state.recordLaunch("lib:" + e.key.encode(), e.key)
+        if (!LauncherActions.launch(context, e.key, view, state.boundsRect("lib:" + e.key.encode()))) state.cancelLaunch()
         scope.launch { LibreLauncherApp.instance.settings.recordLaunch(e.key) }
     }
 
@@ -108,7 +126,7 @@ fun AppLibrary(prefs: LauncherPrefs, state: HomeState, entries: List<AppEntry>, 
         state.contextMenu = ContextMenuRequest(HomeItem.App(e.key), b, inDock = false, fromLibrary = true)
     }
 
-    Column(Modifier.fillMaxSize().windowInsetsPadding(WindowInsets.statusBars).padding(top = 10.dp)) {
+    Column(Modifier.fillMaxSize().windowInsetsPadding(WindowInsets.statusBarsIgnoringVisibility).padding(top = 10.dp)) {
         Row(Modifier.padding(horizontal = 18.dp), verticalAlignment = Alignment.CenterVertically) {
             Box(Modifier.weight(1f)) {
                 SearchField(
@@ -124,7 +142,7 @@ fun AppLibrary(prefs: LauncherPrefs, state: HomeState, entries: List<AppEntry>, 
             if (listMode) {
                 Text(
                     "Annuler", style = Libre.type.body, color = Color.White,
-                    modifier = Modifier.padding(start = 12.dp).clickable { listMode = false; query = "" },
+                    modifier = Modifier.padding(start = 12.dp).clickable { listMode = false; query = ""; focusManager.clearFocus(force = true); keyboard?.hide() },
                 )
             }
         }
@@ -282,7 +300,8 @@ fun LibraryFolderOverlay(groupId: String, prefs: LauncherPrefs, apps: List<AppEn
                             Modifier.padding(vertical = 6.dp).combinedClickable(
                                 onClick = {
                                     onClose()
-                                    LauncherActions.launch(context, e.key, view, state.boundsRect("lib:" + e.key.encode()))
+                                    state.recordLaunch("lib:" + e.key.encode(), e.key)
+        if (!LauncherActions.launch(context, e.key, view, state.boundsRect("lib:" + e.key.encode()))) state.cancelLaunch()
                                 },
                                 onLongClick = {
                                     state.iconBounds["lib:" + e.key.encode()]?.let { b ->

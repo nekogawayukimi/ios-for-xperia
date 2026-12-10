@@ -17,6 +17,9 @@ enum class Overlay { None, Search, ControlCenter, Notifications, Customize }
 /** Menu contextuel ouvert par un appui long sur une icône. */
 data class ContextMenuRequest(val item: HomeItem, val bounds: ComposeRect, val inDock: Boolean, val fromLibrary: Boolean = false)
 
+/** Ouverture d'une app depuis une icône (bornes de l'icône dans la fenêtre). */
+data class LaunchRecord(val id: String, val key: AppKey, val bounds: ComposeRect)
+
 /** Glisser-déposer d'une icône en mode édition. */
 @Stable
 class DragState(
@@ -46,6 +49,26 @@ class HomeState {
     var contextMenu by mutableStateOf<ContextMenuRequest?>(null)
     var drag by mutableStateOf<DragState?>(null)
     var pendingRemoval by mutableStateOf<HomeItem?>(null)
+
+    /** Dernière app ouverte depuis une icône : sert au zoom inverse au retour. */
+    var lastLaunch by mutableStateOf<LaunchRecord?>(null)
+    /** Incrémenté à chaque ouverture d'app : déclenche le zoom de l'accueil. */
+    var launchTick by mutableIntStateOf(0)
+    /** Icône vers laquelle l'app se referme (masquée le temps de l'animation). */
+    var zoomBack by mutableStateOf<LaunchRecord?>(null)
+
+    fun recordLaunch(id: String, key: AppKey) {
+        val b = iconBounds[id] ?: return
+        lastLaunch = LaunchRecord(id, key, b)
+        launchTick++
+    }
+
+    /** L'app n'a pas pu s'ouvrir : l'accueil revient à 100 %. */
+    fun cancelLaunch() {
+        if (lastLaunch == null) return
+        lastLaunch = null
+        launchTick++
+    }
 
     /** Incrémenté à chaque retour sur l'accueil : déclenche la cascade des icônes. */
     var returnTick by mutableIntStateOf(0)

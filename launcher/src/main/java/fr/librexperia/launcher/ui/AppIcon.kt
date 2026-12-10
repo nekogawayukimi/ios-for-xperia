@@ -227,7 +227,7 @@ fun HomeIcon(
                 },
         ) {
             Box(
-                Modifier.drawWithContent {
+                Modifier.graphicsLayer { alpha = if (state.zoomBack?.id == id) 0f else 1f }.drawWithContent {
                     drawContent()
                     if (dim > 0f) drawRect(Color.Black.copy(alpha = dim))
                 },

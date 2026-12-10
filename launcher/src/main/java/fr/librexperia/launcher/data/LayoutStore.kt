@@ -101,10 +101,10 @@ class LayoutStore(
             } else {
                 val placed = l.allKeys()
                 l = l.without(placed - installed)
-                if (s.newAppsOnHome) {
-                    val fresh = installed - placed - known
-                    for (k in list.filter { it.key in fresh }.map { it.key }) l = l.withAppAppended(k, capacity)
-                }
+                val fresh = installed - placed - known
+                // L'icône « Réglages Libre Xperia » est toujours ajoutée à l'accueil à sa première apparition.
+                val toAdd = if (s.newAppsOnHome) fresh else fresh.filter { it.className.endsWith(".SettingsLauncher") }.toSet()
+                for (k in list.filter { it.key in toAdd }.map { it.key }) l = l.withAppAppended(k, capacity)
             }
             _layout.value = l
             layout = l
