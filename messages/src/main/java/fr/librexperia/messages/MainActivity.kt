@@ -41,6 +41,7 @@ import fr.librexperia.messages.ui.Navigator
 import fr.librexperia.messages.ui.Screen
 import fr.librexperia.messages.ui.SettingsRoute
 import fr.librexperia.messages.ui.ThreadRoute
+import fr.librexperia.messages.ui.TrashRoute
 import fr.librexperia.messages.ui.attachmentFrom
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.launch
@@ -101,6 +102,7 @@ class MainActivity : ComponentActivity() {
                             is Screen.Thread -> ThreadRoute(nav, screen)
                             is Screen.Compose -> ComposeRoute(nav, screen)
                             Screen.Settings -> SettingsRoute(nav, isDefault.value) { requestDefault() }
+                            Screen.Trash -> TrashRoute(nav)
                         }
                     }
                 }

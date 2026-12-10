@@ -24,10 +24,16 @@ data class Conversation(
     val hasError: Boolean,
     val hasAttachment: Boolean,
     val pinned: Boolean,
+    val muted: Boolean = false,
+    /** Nom donné localement à un groupe. */
+    val customName: String? = null,
+    /** Brouillon non envoyé. */
+    val draft: String? = null,
 ) {
     val isGroup: Boolean get() = participants.size > 1
     val title: String
         get() = when {
+            !customName.isNullOrBlank() -> customName
             participants.isEmpty() -> "Inconnu"
             participants.size == 1 -> participants[0].displayName
             else -> participants.joinToString(", ") { it.name?.substringBefore(' ') ?: PhoneNumbers.display(it.address) }

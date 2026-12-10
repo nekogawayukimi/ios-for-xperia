@@ -13,6 +13,9 @@ import androidx.core.app.NotificationCompat
 import androidx.core.app.NotificationManagerCompat
 import androidx.core.app.Person
 import androidx.core.app.RemoteInput
+import androidx.core.content.LocusIdCompat
+import androidx.core.content.pm.ShortcutInfoCompat
+import androidx.core.content.pm.ShortcutManagerCompat
 import androidx.core.graphics.drawable.IconCompat
 import fr.librexperia.messages.MainActivity
 import fr.librexperia.messages.R
@@ -94,11 +97,37 @@ class MessageNotifier(
         return b.build()
     }
 
+    /** Raccourci de conversation : la notification apparaît dans la section « Conversations » d'Android. */
+    private fun pushShortcut(threadId: Long, title: String, people: List<Person>): String? = runCatching {
+        val id = "thread-$threadId"
+        val intent = Intent(context, MainActivity::class.java)
+            .setAction(MainActivity.ACTION_OPEN_THREAD)
+            .putExtra(MainActivity.EXTRA_THREAD_ID, threadId)
+        val icon = people.singleOrNull()?.icon ?: IconCompat.createWithResource(context, fr.librexperia.design.R.mipmap.ic_libre_messages)
+        val info = ShortcutInfoCompat.Builder(context, id)
+            .setShortLabel(title.take(24).ifBlank { "Conversation" })
+            .setLongLabel(title.ifBlank { "Conversation" })
+            .setIcon(icon)
+            .setIntent(intent)
+            .setLongLived(true)
+            .setLocusId(LocusIdCompat(id))
+            .setPersons(people.toTypedArray())
+            .setCategories(setOf("android.shortcut.conversation"))
+            .build()
+        ShortcutManagerCompat.pushDynamicShortcut(context, info)
+        id
+    }.getOrNull()
+
+    fun removeShortcuts(threadIds: Collection<Long>) {
+        runCatching { ShortcutManagerCompat.removeLongLivedShortcuts(context, threadIds.map { "thread-$it" }) }
+    }
+
     suspend fun notifyThread(threadId: Long) {
         if (!allowed()) return
+        if (threadId in prefs().muted) return
         val unread = repository.unread(threadId)
         if (unread.isEmpty()) { cancel(threadId); return }
-        val conv = repository.conversation(threadId)
+        val conv = repository.conversation(threadId)?.let { c -> c.copy(customName = prefs().groupNames[threadId]) }
         val showContent = prefs().notificationPreview
         val me = Person.Builder().setName("Moi").build()
         val style = NotificationCompat.MessagingStyle(me)
@@ -106,8 +135,10 @@ class MessageNotifier(
             style.setConversationTitle(conv.title)
             style.setGroupConversation(true)
         }
-        for (m in unread) style.addMessage(if (showContent) preview(m) else "Nouveau message", m.date, person(m.address))
+        val people = HashMap<String, Person>()
+        for (m in unread) style.addMessage(if (showContent) preview(m) else "Nouveau message", m.date, people.getOrPut(m.address) { person(m.address) })
         val last = unread.last()
+        val shortcut = pushShortcut(threadId, conv?.title ?: people.values.firstOrNull()?.name?.toString().orEmpty(), people.values.toList())
         val b = NotificationCompat.Builder(context, CHANNEL_MESSAGES)
             .setSmallIcon(R.drawable.ic_stat_message)
             .setColor(GREEN)
@@ -120,6 +151,7 @@ class MessageNotifier(
             .setNumber(unread.size)
             .setContentIntent(openThreadIntent(threadId))
             .setVisibility(NotificationCompat.VISIBILITY_PRIVATE)
+            .apply { if (shortcut != null) { setShortcutId(shortcut); setLocusId(LocusIdCompat(shortcut)) } }
             .setPublicVersion(
                 NotificationCompat.Builder(context, CHANNEL_MESSAGES)
                     .setSmallIcon(R.drawable.ic_stat_message)
@@ -156,6 +188,19 @@ class MessageNotifier(
     }
 
     fun cancel(threadId: Long) = nm.cancel(threadId.toInt())
+
+    /** Échec d'un message programmé. */
+    fun notifyScheduledFailure(threadId: Long?, reason: String) {
+        if (!allowed()) return
+        val b = NotificationCompat.Builder(context, CHANNEL_STATUS)
+            .setSmallIcon(R.drawable.ic_stat_message)
+            .setColor(0xFFEB3B3B.toInt())
+            .setContentTitle("Message programmé non envoyé")
+            .setContentText(reason)
+            .setAutoCancel(true)
+        if (threadId != null) b.setContentIntent(openThreadIntent(threadId))
+        runCatching { nm.notify(FAILURE_ID - 1, b.build()) }
+    }
 
     /** Échec d'envoi : notification discrète qui rouvre la conversation. */
     fun notifyFailure(messageUri: Uri) {

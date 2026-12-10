@@ -91,12 +91,14 @@ class MmsStore(private val context: Context) {
         recipients: List<String>,
         from: String?,
         read: Boolean,
+        /** Date d'arrivée à conserver (restauration) ; par défaut maintenant. */
+        receivedAtSeconds: Long? = null,
     ): Uri? {
         val textOnly = pdu.parts.all { it.isText || it.isSmil }
         val dateSec = pdu.date ?: (System.currentTimeMillis() / 1000L)
         val v = ContentValues().apply {
             put("thread_id", threadId)
-            put("date", if (box == Telephony.Mms.MESSAGE_BOX_INBOX) System.currentTimeMillis() / 1000L else dateSec)
+            put("date", receivedAtSeconds ?: if (box == Telephony.Mms.MESSAGE_BOX_INBOX) System.currentTimeMillis() / 1000L else dateSec)
             put("date_sent", dateSec)
             put("msg_box", box)
             put("read", if (read) 1 else 0)
