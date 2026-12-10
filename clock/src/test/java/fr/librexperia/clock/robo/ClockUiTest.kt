@@ -37,13 +37,11 @@ class ClockUiTest {
         tab("Alarmes")
         rule.onNodeWithContentDescription("Ajouter une alarme").performClick()
         val idBefore = app.getSharedPreferences("clock", 0).getInt("next_alarm_id", 1)
-        println("DEBUG-BEFORE " + rule.onRoot(useUnmergedTree = true).printToString(maxDepth = 60))
         rule.onNodeWithText("Enregistrer").performClick()
         rule.waitForIdle()
         val idAfter = app.getSharedPreferences("clock", 0).getInt("next_alarm_id", 1)
         println("DEBUG-IDS before=$idBefore after=$idAfter alarms=${app.store.alarms.value}")
         if (app.store.alarms.value.isEmpty()) {
-            println("DEBUG-TREE " + rule.onRoot(useUnmergedTree = true).printToString(maxDepth = 60))
             rule.onNodeWithContentDescription("Ajouter une alarme").performClick()
             rule.onNodeWithText("Enregistrer").performSemanticsAction(SemanticsActions.OnClick)
             rule.waitForIdle()

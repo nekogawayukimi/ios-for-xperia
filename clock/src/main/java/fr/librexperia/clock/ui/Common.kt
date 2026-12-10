@@ -260,11 +260,13 @@ private val TabBarHeight = 92.dp
 @Composable
 fun SheetPage(visible: Boolean, onDismiss: () -> Unit, content: @Composable ColumnScope.() -> Unit) {
     AnimatedVisibility(visible, enter = fadeIn(tween(200)), exit = fadeOut(tween(200))) {
+        // Voile sombre : il bloque les touches vers l'écran du dessous mais ne ferme pas la feuille
+        // (comme sur iOS, on ferme par « Annuler » ou le geste retour).
         Box(
             Modifier
                 .fillMaxSize()
                 .background(Color.Black.copy(alpha = 0.5f))
-                .clickable(interactionSource = null, indication = null, onClick = onDismiss),
+                .pointerInput(Unit) { awaitPointerEventScope { while (true) awaitPointerEvent().changes.forEach { it.consume() } } },
         )
     }
     AnimatedVisibility(
