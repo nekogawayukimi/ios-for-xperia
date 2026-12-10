@@ -4,7 +4,7 @@
     xmlns:aapt="http://schemas.android.com/aapt"
     android:width="108dp" android:height="108dp"
     android:viewportWidth="108" android:viewportHeight="108">
-    <path android:pathData="M54,28.5c0.6,0,1.2,0.1,1.8,0.3l16.5,5.8c1.6,0.6,2.7,2.1,2.7,3.8v12.8c0,13.2-8.3,22.4-19.6,27.3c-0.9,0.4-1.9,0.4-2.8,0c-11.3-4.9-19.6-14.1-19.6-27.3v-12.8c0-1.7,1.1-3.2,2.7-3.8l16.5-5.8c0.6-0.2,1.2-0.3,1.8-0.3zM51,55.2a6,6 0 1,1 6,0l1.5,8.3a1.5,1.5 0 0,1 -1.5,1.7h-6a1.5,1.5 0 0,1 -1.5,-1.7z" android:fillType="evenOdd">
+    <path android:pathData="M54,26.97c0.64,0,1.27,0.11,1.91,0.32l17.49,6.15c1.7,0.64,2.86,2.23,2.86,4.03v13.57c0,13.99,-8.8,23.74,-20.78,28.94c-0.95,0.42,-2.01,0.42,-2.97,0c-11.98,-5.19,-20.78,-14.95,-20.78,-28.94v-13.57c0,-1.8,1.17,-3.39,2.86,-4.03l17.49,-6.15c0.64,-0.21,1.27,-0.32,1.91,-0.32zM50.82,55.27a6.36,6.36,0,1,1,6.36,0l1.59,8.8a1.59,1.59,0,0,1,-1.59,1.8h-6.36a1.59,1.59,0,0,1,-1.59,-1.8z" android:fillType="evenOdd">
         <aapt:attr name="android:fillColor">
             <gradient android:type="linear" android:startX="54" android:startY="30" android:endX="54" android:endY="78">
                 <item android:offset="0" android:color="#FFB3BCFF" />
@@ -12,5 +12,5 @@
             </gradient>
         </aapt:attr>
     </path>
-    <path android:pathData="M54,28.5c-0.6,0-1.2,0.1-1.8,0.3l-16.5,5.8c-1.6,0.6-2.7,2.1-2.7,3.8v12.8c0,13.2,8.3,22.4,19.6,27.3c0.45,0.2,0.9,0.3,1.4,0.3zM51,55.2a6,6 0 1,1 6,0l1.5,8.3a1.5,1.5 0 0,1 -1.5,1.7h-6a1.5,1.5 0 0,1 -1.5,-1.7z" android:fillColor="#14000000" android:fillType="evenOdd" />
+    <path android:pathData="M54,26.97c-0.64,0,-1.27,0.11,-1.91,0.32l-17.49,6.15c-1.7,0.64,-2.86,2.23,-2.86,4.03v13.57c0,13.99,8.8,23.74,20.78,28.94c0.48,0.21,0.95,0.32,1.48,0.32zM50.82,55.27a6.36,6.36,0,1,1,6.36,0l1.59,8.8a1.59,1.59,0,0,1,-1.59,1.8h-6.36a1.59,1.59,0,0,1,-1.59,-1.8z" android:fillColor="#14000000" android:fillType="evenOdd" />
 </vector>

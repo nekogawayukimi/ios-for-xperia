@@ -4,6 +4,6 @@
     xmlns:aapt="http://schemas.android.com/aapt"
     android:width="108dp" android:height="108dp"
     android:viewportWidth="108" android:viewportHeight="108">
-    <path android:pathData="M36,30h9.5c1.7,0,3.2,0.8,4.2,2.1l2.6,3.4h20.7c3.3,0,6,2.7,6,6v26.5c0,3.3-2.7,6-6,6h-36c-3.3,0-6-2.7-6-6V36c0-3.3,2.7-6,6-6z" android:fillColor="#80FFFFFF" />
-    <path android:pathData="M36,43h36a6,6 0 0,1 6,6v20a6,6 0 0,1 -6,6h-36a6,6 0 0,1 -6,-6v-20a6,6 0 0,1 6,-6z" android:fillColor="#FFFFFFFF" />
+    <path android:pathData="M34.92,28.56h10.07c1.8,0,3.39,0.85,4.45,2.23l2.76,3.6h21.94c3.5,0,6.36,2.86,6.36,6.36v28.09c0,3.5,-2.86,6.36,-6.36,6.36h-38.16c-3.5,0,-6.36,-2.86,-6.36,-6.36V34.92c0,-3.5,2.86,-6.36,6.36,-6.36z" android:fillColor="#80FFFFFF" />
+    <path android:pathData="M34.92,42.34h38.16a6.36,6.36,0,0,1,6.36,6.36v21.2a6.36,6.36,0,0,1,-6.36,6.36h-38.16a6.36,6.36,0,0,1,-6.36,-6.36v-21.2a6.36,6.36,0,0,1,6.36,-6.36z" android:fillColor="#FFFFFFFF" />
 </vector>

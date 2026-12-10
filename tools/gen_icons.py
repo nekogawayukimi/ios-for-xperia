@@ -54,6 +54,64 @@ def arc(cx, cy, r, a0, a1):
     return f"M{x0:.2f},{y0:.2f}A{r:g},{r:g} 0 {large},1 {x1:.2f},{y1:.2f}"
 
 
+import re
+
+_TOK = re.compile(r"[A-Za-z]|-?(?:\d+\.?\d*|\.\d+)(?:e-?\d+)?")
+_ARGS = {"m": 2, "l": 2, "h": 1, "v": 1, "c": 6, "s": 4, "q": 4, "t": 2, "a": 7, "z": 0}
+
+
+def scale_path(d, k, cx=C, cy=C):
+    """Agrandit un tracé de k autour de (cx, cy) (commandes absolues et relatives)."""
+    if k == 1:
+        return d
+    toks = _TOK.findall(d)
+    out, i, cmd = [], 0, None
+    while i < len(toks):
+        t = toks[i]
+        if t.isalpha():
+            cmd = t
+            out.append(t)
+            i += 1
+            if t in "zZ":
+                continue
+            continue
+        n = _ARGS[cmd.lower()]
+        vals = [float(x) for x in toks[i:i + n]]
+        i += n
+        absolute = cmd.isupper()
+        lc = cmd.lower()
+        res = []
+        for j, v in enumerate(vals):
+            if lc == "a" and j in (2, 3, 4):
+                res.append(v)
+            elif lc == "a" and j in (0, 1):
+                res.append(v * k)
+            elif not absolute:
+                res.append(v * k)
+            elif lc == "h":
+                res.append((v - cx) * k + cx)
+            elif lc == "v":
+                res.append((v - cy) * k + cy)
+            else:
+                idx = j - 5 if lc == "a" else j
+                res.append((v - (cx if idx % 2 == 0 else cy)) * k + (cx if idx % 2 == 0 else cy))
+        out.append(",".join(f"{v:.2f}".rstrip("0").rstrip(".") for v in res))
+        if cmd == "m":
+            cmd = "l"
+        elif cmd == "M":
+            cmd = "L"
+    return re.sub(r"(?<=[\d.]) (?=[A-Za-z])", "", " ".join(out)).replace(" ", "")
+
+
+def scale_paint(p, k):
+    if isinstance(p, str) or p is None or k == 1:
+        return p
+    f = lambda v, c=C: (v - c) * k + c
+    if p[0] == "lin":
+        return ("lin", f(p[1]), f(p[2]), f(p[3]), f(p[4]), p[5])
+    return ("rad", f(p[1]), f(p[2]), p[3] * k, p[4])
+
+
 # ---------------------------------------------------------------- peintures
 # Une peinture : "#RRGGBB" ou ("lin", x1, y1, x2, y2, [(pos, "#RRGGBB", alpha)...])
 # ou ("rad", cx, cy, r, [...]).
@@ -133,64 +191,52 @@ HANDSET = ("M41.5,31.5c2.2-1.4,5-0.8,6.3,1.4l4.4,7.4c1.2,2,0.8,4.6-1,6.1l-3.3,2.
 
 
 def icon_phone():
-    return [
-        El(HANDSET),
-        El(arc(59, 49, 9, 10, 80), "soft", stroke=True, width=3.6, shadow=False),
-        El(arc(59, 49, 16, 10, 80), "soft", stroke=True, width=3.6, shadow=False),
-    ]
+    return [El(HANDSET)]
 
 
 def icon_contacts():
-    card = rrect(31, 31, 46, 46, 13)
     return [
-        El(card, "soft"),
-        El(circle(54, 47, 8.5)),
-        El("M37.5,72.5c1.6-8.3,8.4-13.5,16.5-13.5s14.9,5.2,16.5,13.5"
-           "c0.2,1-0.6,1.9-1.6,1.9h-29.8c-1,0-1.8-0.9-1.6-1.9z"),
+        El(circle(54, 43, 10.5)),
+        El("M33.5,75.5c1.8-10.3,10.2-17,20.5-17s18.7,6.7,20.5,17c0.2,1.1-0.7,2.1-1.8,2.1h-37.4"
+           "c-1.1,0-2-1-1.8-2.1z"),
     ]
 
 
 def icon_messages():
-    back = ("M55.5,30h12c6.4,0,11.5,5,11.5,11.2c0,4.3-2.4,8-6,9.9l0.9,4.9l-5.5-3.6h-12.9"
-            "c-6.4,0-11.5-5-11.5-11.2S49.1,30,55.5,30z")
-    front = ("M40.5,42h17c7.5,0,13.5,5.8,13.5,13s-6,13-13.5,13h-12.2l-8.6,6.2"
-             "c-0.8,0.6-1.9-0.2-1.6-1.1l1.8-6.3C32.2,64.6,29,60.2,29,55c0-7.2,5-13,11.5-13z")
-    dots = "".join(circle(x, 55, 2.6) for x in (41.5, 50, 58.5))
-    return [El(back, "soft"), El(front + dots, evenodd=True)]
+    bubble = ("M54,31C67.3,31,78,39.9,78,51C78,62.1,67.3,71,54,71C51.3,71,48.7,70.6,46.3,69.9"
+              "C43.2,72.6,38.9,74.6,33.8,75C33,75.1,32.5,74.2,33,73.6C35.2,71.1,36.5,68.4,36.9,65.6"
+              "C32.6,62,30,56.8,30,51C30,39.9,40.7,31,54,31z")
+    return [El(bubble)]
 
 
 def icon_weather():
-    cloud = (circle(57, 57, 11) + circle(68.5, 61, 8) + circle(45.5, 63, 7.5)
-             + rrect(38, 60, 38, 15, 7.5))
-    sun = ("rad", 45, 43, 14, [(0, "#FFF3A8", 1), (0.7, "#FFD23F", 1), (1, "#FFB21E", 1)])
-    rays = "".join(line(*polar(45, 46, 14.5, a), *polar(45, 46, 18, a)) for a in range(-60, 181, 40))
+    cloud = (circle(58, 57, 12.5) + circle(71, 61.5, 9) + circle(44.5, 63, 8.5)
+             + rrect(36, 60, 44, 16.5, 8.25))
+    sun = ("rad", 45, 40, 16, [(0, "#FFF3A8", 1), (0.7, "#FFD23F", 1), (1, "#FFB21E", 1)])
     return [
-        El(rays, "accent", stroke=True, width=3, light="#FFE173", dark="#FFD23F", shadow=False, mono_alpha=0.55),
-        El(circle(45, 46, 10.5), "accent", light=sun, dark=sun, mono_alpha=0.55),
+        El(circle(46, 44, 13), "accent", light=sun, dark=sun, mono_alpha=0.55),
         El(cloud),
     ]
 
 
 def icon_calculator():
-    a, b, r = 42, 66, 7
+    a, b, r = 41, 67, 7.5
     return [
-        El(line(a - r, a, a + r, a) + line(a, a - r, a, a + r), stroke=True, width=5),
-        El(line(b - r, a, b + r, a), stroke=True, width=5),
-        El(line(a - 5, b - 5, a + 5, b + 5) + line(a + 5, b - 5, a - 5, b + 5), stroke=True, width=5),
-        El(circle(b, b, 11), "soft"),
-        El(line(b - 5.5, b - 3, b + 5.5, b - 3) + line(b - 5.5, b + 3, b + 5.5, b + 3), stroke=True, width=4),
+        El(line(a - r, a, a + r, a) + line(a, a - r, a, a + r), stroke=True, width=6),
+        El(line(b - r, a, b + r, a), stroke=True, width=6),
+        El(line(a - 5.5, b - 5.5, a + 5.5, b + 5.5) + line(a + 5.5, b - 5.5, a - 5.5, b + 5.5), stroke=True, width=6),
+        El(line(b - r, b - 4, b + r, b - 4) + line(b - r, b + 4, b + r, b + 4), stroke=True, width=6),
     ]
 
 
 def icon_clock():
-    ticks = "".join(line(*polar(C, C, 21, a), *polar(C, C, 18 if a % 90 == 0 else 19.5, a))
-                    for a in range(0, 360, 30))
+    ticks = "".join(line(*polar(C, C, 21, a), *polar(C, C, 17.5, a)) for a in range(0, 360, 90))
     face_l = ("rad", 50, 46, 30, [(0, "#FFFFFF", 1), (1, "#E3E8F4", 1)])
     face_d = ("rad", 50, 46, 30, [(0, "#2B3047", 1), (1, "#1A1D2B", 1)])
     ink_l, ink_d = "#1B2033", "#EEF1FA"
     return [
         El(circle(C, C, 25), light=face_l, dark=face_d),
-        El(ticks, stroke=True, width=2, light=ink_l, dark=ink_d, mono=WHITE, mono_alpha=0, shadow=False),
+        El(ticks, stroke=True, width=3, light=ink_l, dark=ink_d, mono=WHITE, mono_alpha=0, shadow=False),
         El(line(C, C, *polar(C, C, 11, 305)), stroke=True, width=3.6, light=ink_l, dark=ink_d,
            mono=WHITE, mono_alpha=0, shadow=False),
         El(line(C, C, *polar(C, C, 16.5, 60)), stroke=True, width=3, light=ink_l, dark=ink_d,
@@ -212,14 +258,12 @@ def icon_clock_mono():
 
 
 def icon_calendar():
-    holes = "".join(circle(41 + 8.7 * i, 52 + 8.5 * j, 2.4)
-                    for j in range(3) for i in range(4) if not (i == 2 and j == 1))
-    page = rrect(31, 33, 46, 42, 9) + holes
+    head = "M40,32h28a10,10 0 0,1 10,10v3h-48v-3a10,10 0 0,1 10,-10z"
+    body = "M30,48.5h48v18.5a10,10 0 0,1 -10,10h-28a10,10 0 0,1 -10,-10z"
     return [
-        El(page, evenodd=True),
-        El(rrect(38.5, 28, 5, 11, 2.5)),
-        El(rrect(64.5, 28, 5, 11, 2.5)),
-        El(circle(41 + 8.7 * 2, 60.5, 4.2), "accent", light="#FF3B5C", dark="#FF5A6E", shadow=False),
+        El(head + rrect(39.5, 26, 6, 12, 3) + rrect(62.5, 26, 6, 12, 3)),
+        El(body),
+        El(circle(54, 62.5, 7.5), "accent", light="#FF3B5C", dark="#FF5A6E", mono_alpha=0, shadow=False),
     ]
 
 
@@ -258,6 +302,9 @@ ICONS = {
 
 MONO_OVERRIDE = {"clock": icon_clock_mono}
 
+# Agrandissement des pictogrammes autour du centre (formes simples, bien lisibles).
+SCALE = {"phone": 1.0, "launcher": 1.05, "files": 1.06, "settings": 1.04, "privacy": 1.06}
+
 # Fond de l'horloge en mode sombre : bleu nuit plus profond, le cadran porte la couleur.
 DARK_BG_OVERRIDE = {"clock": bg_paint("#1D2133", "#090B12")}
 
@@ -290,8 +337,14 @@ def resolve_els(icon_id, mode):
         els = MONO_OVERRIDE[icon_id]()
     else:
         els = fn()
+    k = SCALE.get(icon_id, 1)
     out = []
     for el in els:
+        if k != 1 and not getattr(el, "_scaled", False):
+            el.d = scale_path(el.d, k)
+            el.width *= k
+            el.paints = {m: scale_paint(v, k) for m, v in el.paints.items()}
+            el._scaled = True
         paint, alpha = resolve(el, mode, icon)
         if alpha <= 0:
             continue
