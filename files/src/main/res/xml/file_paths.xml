@@ -1,0 +1,7 @@
+<?xml version="1.0" encoding="utf-8"?>
+<paths>
+    <!-- Mémoire interne et carte microSD (/storage/XXXX-XXXX) : partage et ouverture dans d'autres apps. -->
+    <root-path name="stockage" path="/storage" />
+    <external-path name="interne" path="." />
+    <cache-path name="cache" path="." />
+</paths>
