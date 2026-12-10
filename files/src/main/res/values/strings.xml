@@ -1,0 +1,5 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <string name="app_name">Fichiers</string>
+    <string name="receive_label">Enregistrer dans Fichiers</string>
+</resources>

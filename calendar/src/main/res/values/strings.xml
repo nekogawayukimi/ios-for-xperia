@@ -1,0 +1,9 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <string name="app_name">Agenda</string>
+    <string name="widget_small">Agenda · petit</string>
+    <string name="widget_medium">Agenda · moyen</string>
+    <string name="widget_large">Agenda · grand</string>
+    <string name="widget_description">Date du jour et prochains événements</string>
+    <string name="reminder_channel">Rappels d\'événements</string>
+</resources>
