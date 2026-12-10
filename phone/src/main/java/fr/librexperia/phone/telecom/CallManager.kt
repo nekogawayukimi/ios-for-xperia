@@ -49,8 +49,8 @@ data class CallUi(
     val isEnded get() = state == Call.STATE_DISCONNECTED || state == Call.STATE_DISCONNECTING
     fun can(capability: Int) = (capabilities and capability) != 0
     val canHold get() = can(Call.Details.CAPABILITY_HOLD) || can(Call.Details.CAPABILITY_SUPPORT_HOLD)
-    val canTransfer get() = can(Call.Details.CAPABILITY_TRANSFER)
-    val canConsultTransfer get() = can(Call.Details.CAPABILITY_TRANSFER_CONSULTATIVE)
+    val canTransfer get() = can(CallTransfer.CAPABILITY_TRANSFER) && CallTransfer.available
+    val canConsultTransfer get() = can(CallTransfer.CAPABILITY_TRANSFER_CONSULTATIVE) && CallTransfer.available
     val canVideo get() = can(Call.Details.CAPABILITY_SUPPORTS_VT_LOCAL_BIDIRECTIONAL) && can(Call.Details.CAPABILITY_SUPPORTS_VT_REMOTE_BIDIRECTIONAL)
 }
 
@@ -261,8 +261,7 @@ object CallManager {
     fun transferDirect(id: String, number: String): Boolean {
         val c = find(id) ?: return false
         if (!c.canTransfer) return false
-        c.call.transfer(Uri.fromParts("tel", PhoneNumbers.clean(number), null), false)
-        return true
+        return CallTransfer.blind(c.call, Uri.fromParts("tel", PhoneNumbers.clean(number), null))
     }
 
     /** « Parler d'abord » : on appelle le correspondant, l'appel d'origine passe en attente. */
@@ -277,7 +276,7 @@ object CallManager {
         val from = find(fromId) ?: return false
         val to = _calls.value.firstOrNull { it.id != fromId && (it.isActive || it.isHolding) } ?: return false
         if (!from.canConsultTransfer) return false
-        from.call.transfer(to.call)
+        if (!CallTransfer.consultative(from.call, to.call)) return false
         _consultFrom.value = null
         return true
     }

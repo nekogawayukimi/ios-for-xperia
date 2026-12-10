@@ -154,7 +154,7 @@ fun KeypadTab(
                 Icon(PhoneIcons.Handset, "Appeler", tint = Color.White, modifier = Modifier.size(34.dp))
             }
             Box(Modifier.size(80.dp), contentAlignment = Alignment.Center) {
-                AnimatedVisibility(number.isNotEmpty(), enter = fadeIn(), exit = fadeOut()) {
+                if (number.isNotEmpty()) {
                     Box(
                         Modifier
                             .size(56.dp)
