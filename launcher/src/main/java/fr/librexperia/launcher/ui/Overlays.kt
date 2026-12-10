@@ -1,5 +1,12 @@
 package fr.librexperia.launcher.ui
 
+import fr.librexperia.design.LibreMotion
+import androidx.compose.ui.geometry.Offset
+import androidx.compose.runtime.rememberUpdatedState
+import androidx.compose.ui.unit.Velocity
+import androidx.compose.ui.input.nestedscroll.nestedScroll
+import androidx.compose.ui.input.nestedscroll.NestedScrollSource
+import androidx.compose.ui.input.nestedscroll.NestedScrollConnection
 import android.content.pm.LauncherApps
 import android.content.pm.ShortcutInfo
 import androidx.compose.animation.core.Animatable
@@ -82,7 +89,11 @@ import kotlinx.coroutines.launch
 import kotlinx.coroutines.withContext
 import kotlin.math.roundToInt
 
-/** Panneau plein écran qui descend avec le doigt et se ferme d'un balayage vers le haut. */
+/**
+ * Panneau plein écran qui descend avec le doigt. Un balayage vers le haut le referme en
+ * suivant le doigt, y compris depuis une liste arrivée en fin de défilement (le surplus
+ * de défilement vers le haut est récupéré par défilement imbriqué).
+ */
 @Composable
 fun OverlayScaffold(
     progress: () -> Float,
@@ -92,25 +103,72 @@ fun OverlayScaffold(
     content: @Composable BoxScope.() -> Unit,
 ) {
     val density = LocalDensity.current
+    val scope = rememberCoroutineScope()
+    val pull = remember { Animatable(0f) }
+    val closeAt = with(density) { 90.dp.toPx() }
+    val onCloseNow by rememberUpdatedState(onClose)
+
+    fun release(velocity: Float) {
+        if (pull.value < -closeAt || (pull.value < -closeAt / 4 && velocity < -1500f)) onCloseNow()
+        else scope.launch { pull.animateTo(0f, LibreMotion.panel()) }
+    }
+
+    val nested = remember {
+        object : NestedScrollConnection {
+            override fun onPreScroll(available: Offset, source: NestedScrollSource): Offset {
+                // Le panneau est déjà tiré vers le haut : un geste vers le bas le ramène d'abord.
+                if (pull.value < 0f && available.y > 0f && source == NestedScrollSource.UserInput) {
+                    val used = minOf(available.y, -pull.value)
+                    scope.launch { pull.snapTo(pull.value + used) }
+                    return Offset(0f, used)
+                }
+                return Offset.Zero
+            }
+
+            override fun onPostScroll(consumed: Offset, available: Offset, source: NestedScrollSource): Offset {
+                if (available.y < 0f && source == NestedScrollSource.UserInput) {
+                    scope.launch { pull.snapTo(pull.value + available.y) }
+                    return Offset(0f, available.y)
+                }
+                return Offset.Zero
+            }
+
+            override suspend fun onPreFling(available: Velocity): Velocity {
+                if (pull.value < 0f) {
+                    release(available.y)
+                    return available
+                }
+                return Velocity.Zero
+            }
+        }
+    }
+
     Box(
         Modifier
             .fillMaxSize()
-            .graphicsLayer { alpha = progress().coerceIn(0f, 1f) }
-            .background(Color.Black.copy(alpha = dim))
-            .pointerInput(Unit) {
-                var total = 0f
-                detectVerticalDragGestures(
-                    onDragStart = { total = 0f },
-                    onVerticalDrag = { _, d -> total += d },
-                    onDragEnd = { if (total < -with(density) { 60.dp.toPx() }) onClose() },
-                )
+            .graphicsLayer {
+                val fade = (1f + pull.value / (closeAt * 3)).coerceIn(0f, 1f)
+                alpha = progress().coerceIn(0f, 1f) * fade
             }
-            .then(if (closeOnTap) Modifier.pointerInput(Unit) { detectTapGestures { onClose() } } else Modifier),
+            .background(Color.Black.copy(alpha = dim))
+            .nestedScroll(nested)
+            .pointerInput(Unit) {
+                detectVerticalDragGestures(
+                    onDragEnd = { release(0f) },
+                    onDragCancel = { release(0f) },
+                ) { change, d ->
+                    if (d < 0f || pull.value < 0f) {
+                        change.consume()
+                        scope.launch { pull.snapTo((pull.value + d).coerceAtMost(0f)) }
+                    }
+                }
+            }
+            .then(if (closeOnTap) Modifier.pointerInput(Unit) { detectTapGestures { onCloseNow() } } else Modifier),
     ) {
         Box(
             Modifier
                 .fillMaxSize()
-                .graphicsLayer { translationY = -(1f - progress().coerceIn(0f, 1f)) * 90.dp.toPx() },
+                .graphicsLayer { translationY = -(1f - progress().coerceIn(0f, 1f)) * 90.dp.toPx() + pull.value },
             content = content,
         )
     }
