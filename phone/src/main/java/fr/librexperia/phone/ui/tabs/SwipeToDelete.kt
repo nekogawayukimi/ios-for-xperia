@@ -34,7 +34,8 @@ fun SwipeToDelete(onDelete: () -> Unit, label: String = "Supprimer", content: @C
     BoxWithConstraints(Modifier.fillMaxWidth()) {
         val width = with(density) { maxWidth.toPx() }
         val reveal = with(density) { 96.dp.toPx() }
-        Box(
+        // Le rouge n'apparaît que pendant le balayage (pas de liseré autour des lignes au repos).
+        if (x.value < -0.5f) Box(
             Modifier.matchParentSize().background(Libre.colors.red)
                 .clickable(onClickLabel = label) { scope.launch { onDelete(); x.snapTo(0f) } },
             contentAlignment = Alignment.CenterEnd,
@@ -45,7 +46,7 @@ fun SwipeToDelete(onDelete: () -> Unit, label: String = "Supprimer", content: @C
             Modifier
                 .fillMaxWidth()
                 .offset { IntOffset(x.value.roundToInt(), 0) }
-                .background(Libre.colors.cell)
+                .background(Libre.colors.background)
                 .pointerInput(width) {
                     detectHorizontalDragGestures(
                         onDragEnd = {

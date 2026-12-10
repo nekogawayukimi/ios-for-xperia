@@ -1,6 +1,10 @@
 package fr.librexperia.phone.ui.tabs
 
+import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
+import androidx.compose.foundation.layout.Row
+import fr.librexperia.design.GlassPillButton
+import fr.librexperia.design.GlassStyle
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.padding
@@ -25,18 +29,33 @@ import java.time.temporal.ChronoUnit
 import java.util.Locale
 
 /** Hauteur réservée en bas des listes pour la barre d'onglets flottante. */
-val TabBarClearance = 110.dp
+val TabBarClearance = 16.dp
 
 @Composable
-fun TabTitle(title: String, nav: Nav?, leading: (@Composable () -> Unit)? = null) {
+fun TabTitle(title: String, nav: Nav, leading: (@Composable () -> Unit)? = null) {
     Column(Modifier.statusBarsPadding()) {
-        if (leading != null) {
-            Box(Modifier.fillMaxWidth().padding(horizontal = 16.dp, vertical = 4.dp)) { leading() }
+        Row(
+            Modifier.fillMaxWidth().padding(horizontal = 16.dp, vertical = 4.dp),
+            verticalAlignment = Alignment.CenterVertically,
+            horizontalArrangement = Arrangement.spacedBy(8.dp),
+        ) {
+            Box(Modifier.weight(1f)) { leading?.invoke() }
+            SettingsButton(nav)
         }
-        LargeTitle(title) {
-            if (nav != null) SmallRoundIcon(PhoneIcons.Gear, "Réglages", { nav.push(Route.Settings) }, tint = Libre.colors.accent)
-        }
+        LargeTitle(title)
     }
+}
+
+/** Bouton « Réglages » visible en haut à droite de chaque onglet. */
+@Composable
+fun SettingsButton(nav: Nav) {
+    GlassPillButton(
+        "Réglages",
+        onClick = { nav.push(Route.Settings) },
+        icon = PhoneIcons.Gear,
+        style = if (Libre.colors.isDark) GlassStyle.dark() else GlassStyle.light(),
+        contentColor = Libre.colors.accent,
+    )
 }
 
 @Composable

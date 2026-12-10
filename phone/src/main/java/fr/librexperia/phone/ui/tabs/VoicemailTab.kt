@@ -50,7 +50,7 @@ import kotlinx.coroutines.launch
  * sinon un accès direct au répondeur (appui long sur 1 au clavier, ou bouton ci-dessous).
  */
 @Composable
-fun VoicemailTab(refreshTick: Int) {
+fun VoicemailTab(refreshTick: Int, nav: fr.librexperia.phone.ui.Nav) {
     val app = PhoneApp.instance
     val context = LocalContext.current
     val scope = rememberCoroutineScope()
@@ -65,10 +65,10 @@ fun VoicemailTab(refreshTick: Int) {
     }
 
     Column(Modifier.fillMaxSize()) {
-        TabTitle("Messagerie", null, leading = {
-            Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.End) {
+        TabTitle("Messagerie", nav, leading = {
+            Row {
                 GlassPillButton(
-                    "Appeler la messagerie", onClick = { CallActions.callVoicemail(context) },
+                    "Appeler", onClick = { CallActions.callVoicemail(context) },
                     icon = PhoneIcons.Handset,
                     style = if (Libre.colors.isDark) GlassStyle.dark() else GlassStyle.light(),
                     contentColor = Libre.colors.accent,
