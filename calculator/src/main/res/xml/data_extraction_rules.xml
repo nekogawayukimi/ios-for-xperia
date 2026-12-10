@@ -1,0 +1,10 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!-- Transfert d'appareil à appareil : historique et réglages ; pas de sauvegarde dans le cloud. -->
+<data-extraction-rules>
+    <cloud-backup>
+        <exclude domain="sharedpref" path="calculator.xml" />
+    </cloud-backup>
+    <device-transfer>
+        <include domain="sharedpref" path="calculator.xml" />
+    </device-transfer>
+</data-extraction-rules>

@@ -109,11 +109,23 @@ fun WidgetItemView(
         val v by t.animateFloat(0f, 1f, infiniteRepeatable(tween(300, easing = LinearEasing), RepeatMode.Restart), label = "w")
         (0.9f * sin(2 * PI * (v + phase))).toFloat()
     } else 0f
+    val removeScale by androidx.compose.animation.core.animateFloatAsState(
+        if (state.removingId == item.id) 0f else 1f, tween(250), label = "remove",
+    )
 
     Box(
         modifier
             .size(width, height)
-            .graphicsLayer { alpha = if (hidden) 0f else 1f; rotationZ = wiggle }
+            .graphicsLayer {
+                val r = removeScale
+                alpha = if (hidden) 0f else r
+                scaleX = r; scaleY = r
+                rotationZ = wiggle
+                if (state.todayDragId == item.id) {
+                    translationY = state.todayDragOffset
+                    scaleX = 1.03f; scaleY = 1.03f
+                }
+            }
             .onGloballyPositioned { state.iconBounds[item.id] = it.boundsInWindow() },
     ) {
         Box(Modifier.fillMaxSize().shadow(4.dp, WidgetShape, clip = false).clip(WidgetShape)) {
@@ -158,15 +170,14 @@ fun WidgetItemView(
             Box(
                 Modifier
                     .align(Alignment.TopStart)
-                    .offset(x = (-8).dp, y = (-8).dp)
-                    .size(24.dp)
-                    .shadow(2.dp, CircleShape)
-                    .clip(CircleShape)
-                    .background(Color(0xFFDDDEE3))
-                    .clickable(role = Role.Button, onClickLabel = "Supprimer le widget") { cb.onRemove?.invoke() },
+                    .offset(x = (-18).dp, y = (-18).dp)
+                    .size(44.dp)
+                    .clickable(role = Role.Button, onClickLabel = "Supprimer le widget", indication = null, interactionSource = null) { cb.onRemove?.invoke() },
                 contentAlignment = Alignment.Center,
             ) {
-                Icon(LibreIcons.Minus, contentDescription = "Supprimer le widget", tint = Color(0xFF111318), modifier = Modifier.size(14.dp))
+                Box(Modifier.size(24.dp).shadow(2.dp, CircleShape).clip(CircleShape).background(Color(0xFFDDDEE3)), contentAlignment = Alignment.Center) {
+                    Icon(LibreIcons.Minus, contentDescription = "Supprimer le widget", tint = Color(0xFF111318), modifier = Modifier.size(14.dp))
+                }
             }
         }
     }

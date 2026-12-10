@@ -14,22 +14,42 @@ import java.util.Locale
 object OpenMeteo {
     private const val FORECAST = "https://api.open-meteo.com/v1/forecast"
     private const val GEOCODING = "https://geocoding-api.open-meteo.com/v1/search"
+    private const val AIR = "https://air-quality-api.open-meteo.com/v1/air-quality"
+
+    private fun coords(latitude: Double, longitude: Double) =
+        "?latitude=" + String.format(Locale.US, "%.4f", latitude) +
+            "&longitude=" + String.format(Locale.US, "%.4f", longitude)
 
     fun forecastUrl(latitude: Double, longitude: Double): String =
-        FORECAST +
-            "?latitude=" + String.format(Locale.US, "%.4f", latitude) +
-            "&longitude=" + String.format(Locale.US, "%.4f", longitude) +
+        FORECAST + coords(latitude, longitude) +
             "&current=temperature_2m,apparent_temperature,weather_code,is_day,wind_speed_10m,wind_direction_10m," +
-            "wind_gusts_10m,relative_humidity_2m,precipitation" +
+            "wind_gusts_10m,relative_humidity_2m,precipitation,pressure_msl,dew_point_2m,visibility,cloud_cover" +
             "&hourly=temperature_2m,weather_code,is_day,precipitation_probability" +
             "&daily=weather_code,temperature_2m_max,temperature_2m_min,sunrise,sunset,uv_index_max," +
-            "precipitation_sum,precipitation_probability_max" +
+            "precipitation_sum,precipitation_probability_max,wind_gusts_10m_max,daylight_duration" +
+            "&minutely_15=precipitation&forecast_minutely_15=10" +
             "&timezone=auto&forecast_days=10&wind_speed_unit=kmh"
+
+    fun airQualityUrl(latitude: Double, longitude: Double): String =
+        AIR + coords(latitude, longitude) + "&current=european_aqi,pm2_5,pm10,nitrogen_dioxide,ozone&timezone=auto"
+
+    /** Indice européen de qualité de l'air, ou null si la réponse ne le contient pas. */
+    fun parseAirQuality(json: String): AirQuality? {
+        val c = JSONObject(json).optJSONObject("current") ?: return null
+        val aqi = c.optDoubleOrNull("european_aqi") ?: return null
+        return AirQuality(
+            europeanAqi = aqi.toInt(),
+            pm25 = c.optDoubleOrNull("pm2_5"),
+            pm10 = c.optDoubleOrNull("pm10"),
+            no2 = c.optDoubleOrNull("nitrogen_dioxide"),
+            ozone = c.optDoubleOrNull("ozone"),
+        )
+    }
 
     fun geocodingUrl(query: String): String =
         GEOCODING + "?name=" + URLEncoder.encode(query.trim(), "UTF-8") + "&count=15&language=fr&format=json"
 
-    fun parseForecast(json: String, fetchedAtMillis: Long): Forecast {
+    fun parseForecast(json: String, fetchedAtMillis: Long, airJson: String? = null): Forecast {
         val root = JSONObject(json)
         val c = root.getJSONObject("current")
         val current = CurrentWeather(
@@ -43,6 +63,10 @@ object OpenMeteo {
             windGusts = c.optDoubleOrNull("wind_gusts_10m") ?: 0.0,
             humidity = c.optInt("relative_humidity_2m", 0),
             precipitation = c.optDoubleOrNull("precipitation") ?: 0.0,
+            pressure = c.optDoubleOrNull("pressure_msl"),
+            dewPoint = c.optDoubleOrNull("dew_point_2m"),
+            visibility = c.optDoubleOrNull("visibility"),
+            cloudCover = c.optDoubleOrNull("cloud_cover")?.toInt(),
         )
 
         val hourly = mutableListOf<HourPoint>()
@@ -75,6 +99,8 @@ object OpenMeteo {
             val uv = d.optJSONArray("uv_index_max")
             val sum = d.optJSONArray("precipitation_sum")
             val prob = d.optJSONArray("precipitation_probability_max")
+            val gusts = d.optJSONArray("wind_gusts_10m_max")
+            val daylight = d.optJSONArray("daylight_duration")
             for (i in 0 until times.length()) {
                 val hi = max?.doubleAt(i) ?: continue
                 val lo = min?.doubleAt(i) ?: continue
@@ -88,9 +114,22 @@ object OpenMeteo {
                     uvIndexMax = uv?.doubleAt(i),
                     precipitationSum = sum?.doubleAt(i),
                     precipitationProbability = prob?.intAt(i),
+                    windGustsMax = gusts?.doubleAt(i),
+                    daylightSeconds = daylight?.doubleAt(i),
                 )
             }
         }
+
+        val quarters = mutableListOf<QuarterPoint>()
+        root.optJSONObject("minutely_15")?.let { m ->
+            val times = m.getJSONArray("time")
+            val precip = m.optJSONArray("precipitation")
+            for (i in 0 until times.length()) {
+                quarters += QuarterPoint(parseTime(times.getString(i)), precip?.doubleAt(i) ?: 0.0)
+            }
+        }
+
+        val air = airJson?.let { runCatching { parseAirQuality(it) }.getOrNull() }
 
         return Forecast(
             fetchedAtMillis = fetchedAtMillis,
@@ -99,6 +138,8 @@ object OpenMeteo {
             current = current,
             hourly = hourly,
             daily = daily,
+            quarters = quarters,
+            airQuality = air,
         )
     }
 

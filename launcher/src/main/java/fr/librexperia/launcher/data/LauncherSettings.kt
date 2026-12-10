@@ -38,6 +38,7 @@ data class LauncherPrefs(
     val swipeLeft: SwipeAction = SwipeAction.Notifications,
     val searchEngine: String = "google",
     val launchCounts: Map<String, Int> = emptyMap(),
+    val controlCenter: List<CcModule> = ControlCenterLayout.DEFAULT,
 ) {
     val capacity get() = columns * rows
 }
@@ -60,6 +61,7 @@ class LauncherSettings(private val context: Context) {
         val SWIPE_LEFT = stringPreferencesKey("swipe_left")
         val ENGINE = stringPreferencesKey("search_engine")
         val LAUNCHES = stringPreferencesKey("launch_counts")
+        val CONTROL_CENTER = stringPreferencesKey("control_center")
     }
 
     private val store = context.libreDataStore
@@ -86,6 +88,7 @@ class LauncherSettings(private val context: Context) {
             swipeLeft = this[K.SWIPE_LEFT]?.let { enumOr(it, d.swipeLeft) } ?: d.swipeLeft,
             searchEngine = this[K.ENGINE] ?: d.searchEngine,
             launchCounts = this[K.LAUNCHES]?.let { decodeCounts(it) } ?: emptyMap(),
+            controlCenter = ControlCenterLayout.decode(this[K.CONTROL_CENTER]),
         )
     }
 
@@ -113,6 +116,7 @@ class LauncherSettings(private val context: Context) {
         store.edit { it[key] = v.name }
     }
     suspend fun setSearchEngine(v: String) = store.edit { it[K.ENGINE] = v }
+    suspend fun setControlCenter(v: List<CcModule>) = store.edit { it[K.CONTROL_CENTER] = ControlCenterLayout.encode(v.distinct()) }
 
     /** Compte les lancements pour les « Suggestions » (sans accès aux données d'utilisation). */
     suspend fun recordLaunch(key: AppKey) = store.edit {
@@ -135,6 +139,7 @@ class LauncherSettings(private val context: Context) {
         put("wallpaper", if (p.wallpaper == "custom") "aurore" else p.wallpaper)
         put("swipeCenter", p.swipeCenter.name); put("swipeRight", p.swipeRight.name); put("swipeLeft", p.swipeLeft.name)
         put("searchEngine", p.searchEngine)
+        put("controlCenter", ControlCenterLayout.encode(p.controlCenter))
     }
 
     suspend fun importJson(o: JSONObject) {
@@ -154,6 +159,7 @@ class LauncherSettings(private val context: Context) {
             if (o.has("swipeRight")) it[K.SWIPE_RIGHT] = o.getString("swipeRight")
             if (o.has("swipeLeft")) it[K.SWIPE_LEFT] = o.getString("swipeLeft")
             if (o.has("searchEngine")) o.getString("searchEngine").takeIf { e -> e in setOf("google", "duckduckgo", "qwant", "ecosia", "bing") }?.let { e -> it[K.ENGINE] = e }
+            if (o.has("controlCenter")) o.getString("controlCenter").takeIf { c -> c.length < 512 }?.let { c -> it[K.CONTROL_CENTER] = ControlCenterLayout.encode(ControlCenterLayout.decode(c)) }
         }
     }
 }

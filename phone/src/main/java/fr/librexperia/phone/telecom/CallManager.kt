@@ -33,7 +33,11 @@ data class CallUi(
     val accountHandle: PhoneAccountHandle?,
     val incoming: Boolean,
     val disconnectLabel: String?,
+    val videoState: Int = VideoProfile.STATE_AUDIO_ONLY,
+    val children: List<ConferencePart> = emptyList(),
 ) {
+    val isVideo get() = VideoProfile.isVideo(videoState)
+    val canManageConference get() = isConference && children.isNotEmpty()
     val title: String
         get() = when {
             isConference -> "Conférence ($participants)"
@@ -54,6 +58,12 @@ data class CallUi(
     val canVideo get() = can(Call.Details.CAPABILITY_SUPPORTS_VT_LOCAL_BIDIRECTIONAL) && can(Call.Details.CAPABILITY_SUPPORTS_VT_REMOTE_BIDIRECTIONAL)
 }
 
+/** Participant d'une conférence. */
+data class ConferencePart(val call: Call, val title: String) {
+    val canSeparate get() = call.details.can(Call.Details.CAPABILITY_SEPARATE_FROM_CONFERENCE)
+    val canDisconnect get() = call.details.can(Call.Details.CAPABILITY_DISCONNECT_FROM_CONFERENCE)
+}
+
 data class AudioUi(val route: Int = CallAudioState.ROUTE_EARPIECE, val supported: Int = CallAudioState.ROUTE_EARPIECE or CallAudioState.ROUTE_SPEAKER, val muted: Boolean = false) {
     val speaker get() = route == CallAudioState.ROUTE_SPEAKER
     val bluetoothAvailable get() = (supported and CallAudioState.ROUTE_BLUETOOTH) != 0
@@ -68,6 +78,7 @@ object CallManager {
     private val counter = AtomicInteger()
     private val raw = ArrayList<Call>()
     private val contactCache = HashMap<String, ContactMatch?>()
+    private val pendingLookups = HashSet<String>()
 
     private val _calls = MutableStateFlow<List<CallUi>>(emptyList())
     val calls: StateFlow<List<CallUi>> = _calls.asStateFlow()
@@ -87,11 +98,18 @@ object CallManager {
         internal set
 
     private val callback = object : Call.Callback() {
-        override fun onStateChanged(call: Call, state: Int) = refresh()
+        override fun onStateChanged(call: Call, state: Int) {
+            if (state != Call.STATE_RINGING) CallAnnouncer.stop()
+            refresh()
+        }
         override fun onDetailsChanged(call: Call, details: Call.Details) = refresh()
         override fun onChildrenChanged(call: Call, children: MutableList<Call>) = refresh()
         override fun onParentChanged(call: Call, parent: Call?) = refresh()
         override fun onConferenceableCallsChanged(call: Call, conferenceableCalls: MutableList<Call>) = refresh()
+        override fun onVideoCallChanged(call: Call, videoCall: InCallService.VideoCall?) {
+            ids[call]?.let { VideoController.attach(it, call) }
+            refresh()
+        }
     }
 
     @Synchronized
@@ -101,16 +119,19 @@ object CallManager {
         raw += call
         call.registerCallback(callback)
         resolveContact(call)
+        VideoController.attach(ids[call]!!, call)
         refresh()
     }
 
     @Synchronized
     fun remove(call: Call) {
         call.unregisterCallback(callback)
+        VideoController.detach(call)
         snapshot(call)?.let { _lastEnded.value = it }
         raw.remove(call)
         if (_consultFrom.value == ids[call]) _consultFrom.value = null
         ids.remove(call)
+        if (raw.isEmpty()) VideoController.reset()
         refresh()
     }
 
@@ -124,7 +145,7 @@ object CallManager {
     private fun resolveContact(call: Call) {
         val number = numberOf(call) ?: return
         val key = PhoneNumbers.normalize(number)
-        if (contactCache.containsKey(key)) return
+        if (contactCache.containsKey(key) || !pendingLookups.add(key)) return
         PhoneApp.instance.appScope.launch {
             val match = PhoneApp.instance.contacts.lookup(number)
             synchronized(this@CallManager) { contactCache[key] = match }
@@ -153,6 +174,13 @@ object CallManager {
             accountHandle = d.accountHandle,
             incoming = d.callDirection == Call.Details.DIRECTION_INCOMING,
             disconnectLabel = d.disconnectCause?.label?.toString()?.takeIf { it.isNotBlank() },
+            videoState = d.videoState,
+            children = call.children.map { child ->
+                val cn = child.details.handle?.schemeSpecificPart
+                val cm = cn?.let { contactCache[PhoneNumbers.normalize(it)] }
+                if (cn != null && cm == null) resolveContact(child)
+                ConferencePart(child, cm?.name ?: child.details.contactDisplayName?.takeIf { it.isNotBlank() } ?: cn?.let { PhoneNumbers.format(it) } ?: "Participant")
+            },
         )
     }
 
@@ -166,7 +194,11 @@ object CallManager {
 
     // --- Actions ---
 
-    fun answer(id: String) = find(id)?.call?.answer(VideoProfile.STATE_AUDIO_ONLY)
+    /** Répond avec le mode proposé (vidéo si l'appel entrant est vidéo), ou en audio seul. */
+    fun answer(id: String, audioOnly: Boolean = false) {
+        val c = find(id)?.call ?: return
+        c.answer(if (audioOnly) VideoProfile.STATE_AUDIO_ONLY else c.details.videoState)
+    }
 
     fun reject(id: String, message: String? = null) {
         val c = find(id)?.call ?: return

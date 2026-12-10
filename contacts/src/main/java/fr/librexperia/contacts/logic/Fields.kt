@@ -116,3 +116,62 @@ data class Birthday(val year: Int?, val month: Int, val day: Int) {
             if (month in 1..12 && day in 1..31) Birthday(year?.takeIf { it > 1000 }, month, day) else null
     }
 }
+
+enum class WebsiteKind(val label: String) {
+    HOMEPAGE("page d'accueil"),
+    HOME("perso"),
+    WORK("travail"),
+    BLOG("blog"),
+    PROFILE("profil"),
+    OTHER("autre"),
+    CUSTOM("personnalisé"),
+}
+
+enum class RelationKind(val label: String) {
+    SPOUSE("conjoint"),
+    PARTNER("partenaire"),
+    DOMESTIC_PARTNER("concubin"),
+    MOTHER("mère"),
+    FATHER("père"),
+    PARENT("parent"),
+    CHILD("enfant"),
+    BROTHER("frère"),
+    SISTER("sœur"),
+    FRIEND("ami"),
+    RELATIVE("proche"),
+    ASSISTANT("assistant"),
+    MANAGER("responsable"),
+    REFERRED_BY("recommandé par"),
+    CUSTOM("personnalisé"),
+}
+
+/** Dates autres que l'anniversaire de naissance. */
+enum class DateKind(val label: String) {
+    ANNIVERSARY("anniversaire de mariage"),
+    OTHER("autre"),
+    CUSTOM("personnalisé"),
+}
+
+data class WebsiteField(val url: String, val kind: WebsiteKind = WebsiteKind.HOMEPAGE, val customLabel: String? = null) {
+    val displayLabel: String get() = if (kind == WebsiteKind.CUSTOM && !customLabel.isNullOrBlank()) customLabel else kind.label
+
+    /** Adresse ouvrable : ajoute https:// si l'utilisateur a tapé « exemple.fr ». */
+    fun openable(): String {
+        val u = url.trim()
+        return if (Regex("^[a-zA-Z][a-zA-Z0-9+.-]*://").containsMatchIn(u)) u else "https://$u"
+    }
+}
+
+data class RelationField(val name: String, val kind: RelationKind = RelationKind.FRIEND, val customLabel: String? = null) {
+    val displayLabel: String get() = if (kind == RelationKind.CUSTOM && !customLabel.isNullOrBlank()) customLabel else kind.label
+}
+
+data class DateField(val date: Birthday, val kind: DateKind = DateKind.ANNIVERSARY, val customLabel: String? = null) {
+    val displayLabel: String get() = if (kind == DateKind.CUSTOM && !customLabel.isNullOrBlank()) customLabel else kind.label
+}
+
+/** Seuls les sites http(s) sont ouverts depuis une fiche (pas de javascript:, file:, intent:…). */
+fun isSafeWebUrl(url: String): Boolean {
+    val u = url.trim().lowercase()
+    return u.startsWith("https://") || u.startsWith("http://")
+}

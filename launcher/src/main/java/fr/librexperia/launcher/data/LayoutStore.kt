@@ -133,6 +133,12 @@ class LayoutStore(
     fun importJson(o: JSONObject) {
         val l = HomeLayout.fromJson(o)
         val installed = apps.apps.value.map { it.key }.toSet()
-        replace(l.without(l.allKeys() - installed))
+        // Un widget ne se restaure pas depuis un fichier : seuls ceux encore actifs sur ce téléphone sont gardés.
+        val alive = runCatching { fr.librexperia.launcher.LibreLauncherApp.instance.widgets.host.appWidgetIds.toSet() }.getOrDefault(emptySet())
+        val cleaned = l.copy(
+            pages = l.pages.map { p -> p.filter { it !is HomeItem.Widget || it.appWidgetId in alive } }.compactPages(),
+            today = l.today.filter { it.appWidgetId in alive },
+        )
+        replace(cleaned.without(cleaned.allKeys() - installed))
     }
 }

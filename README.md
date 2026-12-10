@@ -20,7 +20,7 @@ Références : cahier des charges et maquettes du projet (artifacts claude.ai).
 | `:weather` | `libre-xperia-weather` | Météo (Open-Meteo) + widgets | à venir |
 | `:calculator` | `libre-xperia-calculator` | Calculatrice (standard en portrait, scientifique en paysage) + widget 2 × 2 | ✅ v0.1 |
 | `:clock` | `libre-xperia-clock` | Horloge, alarmes, chrono, minuteurs + widgets | ✅ v0.1 |
-| `:calendar` | `libre-xperia-calendar` | Agenda + widgets | à venir |
+| `:calendar` | `libre-xperia-calendar` | Agenda (CalendarContract) + widgets | ✅ |
 | `:files` | `libre-xperia-files` | Fichiers | à venir |
 
 Pile : Kotlin 2.2, Jetpack Compose, minSdk 31, targetSdk/compileSdk 36, arm64.
@@ -95,6 +95,13 @@ Pile : Kotlin 2.2, Jetpack Compose, minSdk 31, targetSdk/compileSdk 36, arm64.
 - Renvoi d'appel par SIM via les codes GSM (**21*, **67*, **61* avec délai, **62*, ##002#,
   vérification *#..#), double appel *43#, repli vers les réglages d'appel d'Android.
 - Sonnerie générale et sonneries par contact (jouées par Android), réponses par message.
+- Appels vidéo opérateur (ViLTE) : passage en vidéo, réponse en audio seul, aperçu caméra,
+  caméra avant/arrière, retour en audio. Conférence : liste des participants, « Privé », « Fin ».
+- Recherche et « Effacer tout » dans Récents ; détail : vidéo, copier, partager, favori,
+  ligne préférée par numéro. Clavier : pause (appui long *), attente (appui long #), coller.
+- Accessibilité et confidentialité : annonce vocale des appels (toujours ou avec casque),
+  réponse automatique, silence pour les appels inconnus, masquer mon numéro (#31#),
+  accès aux réglages RTT/ATS d'Android. Raccourcis « Réglages » et « Clavier » sur l'icône.
 
 ## Messages (v0.1)
 
@@ -112,6 +119,28 @@ Pile : Kotlin 2.2, Jetpack Compose, minSdk 31, targetSdk/compileSdk 36, arm64.
 - RCS : pas d'API pour les apps tierces sur Android 14. La couche d'envoi
   (`transport/`) choisit entre RCS, SMS et MMS ; `RcsTransport` est l'emplacement
   prévu pour brancher le RCS le jour où Android l'ouvrira.
+
+## Agenda
+
+- Lit et écrit les agendas déjà synchronisés sur le téléphone (Google, Exchange) et les
+  agendas locaux, via `CalendarContract` (autorisations READ/WRITE_CALENDAR).
+- Vues année, mois (points ou titres des événements), semaine et jour (grille horaire
+  zoomable en pinçant, ligne de l'heure actuelle, appui long pour créer, appui long puis
+  glisser pour déplacer un événement par pas de 15 min), liste « À venir » avec
+  recherche, invitations à accepter, refuser ou « peut-être ».
+- Création et modification : lieu, toute la journée, début et fin, répétition
+  (préréglages ou personnalisée : tous les N jours/semaines/mois/ans, jours de la
+  semaine, « le 2e jeudi du mois », fin à une date ou après N fois), agenda, invités
+  (suggestions depuis les contacts, facultatif), disponibilité, deux alertes, notes ;
+  pour un événement répété, cette occurrence seulement ou toute la série.
+- Partager un événement en `.ics`, le dupliquer, importer un fichier `.ics` (un ou
+  plusieurs événements).
+- Agendas masquables ; agendas locaux à créer, renommer, recolorer ou supprimer ;
+  semaine commençant le lundi ou le dimanche ; durée et alertes par défaut ; numéros de
+  semaine ; événements refusés affichés ou non.
+- Widgets 2×2, 4×2 et 4×4 (date du jour et prochains événements).
+- Rappels en notification facultatifs (désactivés par défaut pour ne pas doubler
+  ceux de Google Agenda).
 
 ## Télécharger les APK
 

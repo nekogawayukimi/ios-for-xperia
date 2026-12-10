@@ -18,6 +18,7 @@ import androidx.compose.runtime.Composable
 import androidx.compose.runtime.Immutable
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.remember
+import androidx.compose.runtime.staticCompositionLocalOf
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
@@ -92,6 +93,9 @@ val LightCalcColors = CalcColors(
     secondary = Color(0xFF62656F),
 )
 
+/** Retour haptique des touches (réglable). */
+val LocalKeyHaptics = staticCompositionLocalOf { true }
+
 val calcColors: CalcColors
     @Composable get() = if (Libre.colors.isDark) DarkCalcColors else LightCalcColors
 
@@ -127,6 +131,7 @@ fun CalcKey(
     val bg by animateColorAsState(if (pressed) lit else base, if (pressed) snap() else tween(320), label = "key")
     val fg by animateColorAsState(textColor, tween(200), label = "keyText")
     val view = LocalView.current
+    val haptics = LocalKeyHaptics.current
     Box(
         modifier
             .clip(RoundedCornerShape(percent = 50))
@@ -136,7 +141,7 @@ fun CalcKey(
                 this.selected = selected || active
             }
             .clickable(interactionSource = interaction, indication = null, role = Role.Button) {
-                view.performHapticFeedback(HapticFeedbackConstants.KEYBOARD_TAP)
+                if (haptics) view.performHapticFeedback(HapticFeedbackConstants.KEYBOARD_TAP)
                 onClick()
             },
         contentAlignment = if (startAligned) Alignment.CenterStart else Alignment.Center,
@@ -166,6 +171,7 @@ fun spokenLabel(label: String): String = when (label) {
     "," -> "virgule"
     "AC" -> "tout effacer"
     "C" -> "effacer"
+    "⌫" -> "effacer le dernier chiffre"
     "mc" -> "effacer la mémoire"
     "m+" -> "ajouter à la mémoire"
     "m−" -> "soustraire de la mémoire"
@@ -185,6 +191,41 @@ fun spokenLabel(label: String): String = when (label) {
     "Deg" -> "passer en degrés"
     "π" -> "pi"
     else -> label
+}
+
+/** Pictogramme « calculatrice » du menu de mode. */
+@Composable
+fun ModeGlyph(color: Color, size: Dp = 24.dp) {
+    Canvas(Modifier.size(size)) {
+        val u = this.size.width / 24f
+        val w = 1.9f * u
+        drawRoundRect(
+            color,
+            topLeft = Offset(5f * u, 3.5f * u),
+            size = androidx.compose.ui.geometry.Size(14f * u, 17f * u),
+            cornerRadius = androidx.compose.ui.geometry.CornerRadius(2.5f * u),
+            style = androidx.compose.ui.graphics.drawscope.Stroke(w),
+        )
+        drawLine(color, Offset(8f * u, 7.5f * u), Offset(16f * u, 7.5f * u), w, StrokeCap.Round)
+        for (y in listOf(12f, 16f)) for (x in listOf(8.5f, 12f, 15.5f)) {
+            drawLine(color, Offset(x * u, y * u), Offset((x + 0.01f) * u, y * u), w, StrokeCap.Round)
+        }
+    }
+}
+
+/** Pictogramme « échanger » (deux flèches verticales). */
+@Composable
+fun SwapGlyph(color: Color, size: Dp = 20.dp) {
+    Canvas(Modifier.size(size)) {
+        val u = this.size.width / 24f
+        val w = 2f * u
+        drawLine(color, Offset(8f * u, 4f * u), Offset(8f * u, 19f * u), w, StrokeCap.Round)
+        drawLine(color, Offset(8f * u, 4f * u), Offset(4.5f * u, 7.5f * u), w, StrokeCap.Round)
+        drawLine(color, Offset(8f * u, 4f * u), Offset(11.5f * u, 7.5f * u), w, StrokeCap.Round)
+        drawLine(color, Offset(16f * u, 5f * u), Offset(16f * u, 20f * u), w, StrokeCap.Round)
+        drawLine(color, Offset(16f * u, 20f * u), Offset(12.5f * u, 16.5f * u), w, StrokeCap.Round)
+        drawLine(color, Offset(16f * u, 20f * u), Offset(19.5f * u, 16.5f * u), w, StrokeCap.Round)
+    }
 }
 
 /** Pictogramme « liste » de l'historique, dessiné au trait. */

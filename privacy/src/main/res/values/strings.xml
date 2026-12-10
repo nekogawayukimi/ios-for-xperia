@@ -4,6 +4,18 @@
     <string name="vpn_session">Libre Xperia · Filtrage du pistage</string>
     <string name="channel_protection">Protection anti-pistage</string>
     <string name="notif_title">Protection anti-pistage active</string>
-    <string name="notif_text">Publicité et télémétrie de Google bloquées</string>
+    <string name="notif_title_paused">Protection en pause (5 min)</string>
+    <plurals name="notif_blocked">
+        <item quantity="one">%d requête de pistage bloquée</item>
+        <item quantity="many">%d requêtes de pistage bloquées</item>
+        <item quantity="other">%d requêtes de pistage bloquées</item>
+    </plurals>
     <string name="notif_stop">Arrêter</string>
+    <string name="notif_pause">Pause 5 min</string>
+    <string name="notif_resume">Reprendre</string>
+    <string name="tile_label">Anti-pistage</string>
+    <string name="tile_on">Actif</string>
+    <string name="tile_off">Désactivé</string>
+    <string name="tile_paused">En pause</string>
+    <string name="tile_starting">Démarrage…</string>
 </resources>

@@ -91,7 +91,7 @@ fun ContactsTab(refreshTick: Int, nav: fr.librexperia.phone.ui.Nav) {
                             Avatar(c.name, c.photoUri, 36.dp)
                             Text(c.name, color = Libre.colors.textPrimary, style = Libre.type.body, modifier = Modifier.weight(1f), maxLines = 1)
                             c.primary?.let { p ->
-                                SmallRoundIcon(PhoneIcons.Handset, "Appeler ${c.name}", { CallActions.placeCall(context, p.number) }, tint = Libre.colors.green)
+                                SmallRoundIcon(PhoneIcons.Handset, "Appeler ${c.name}", { CallActions.dial(context, p.number) }, tint = Libre.colors.green)
                             }
                         }
                     }

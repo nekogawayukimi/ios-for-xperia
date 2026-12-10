@@ -1,7 +1,7 @@
 package fr.librexperia.privacy.filter
 
 /** Raison d'une décision, affichée dans le journal. */
-enum class Verdict { Blocked, Allowed, Protected, UserBlocked, UserAllowed }
+enum class Verdict { Blocked, Allowed, Protected, UserBlocked, UserAllowed, Paused }
 
 data class Decision(val verdict: Verdict, val category: TrackerCategory? = null, val rule: String? = null) {
     val blocked: Boolean get() = verdict == Verdict.Blocked || verdict == Verdict.UserBlocked

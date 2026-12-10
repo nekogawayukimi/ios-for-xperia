@@ -52,6 +52,8 @@ fun DialPad(
     modifier: Modifier = Modifier,
     onLongZero: (() -> Unit)? = { onKey('+') },
     onLongOne: (() -> Unit)? = null,
+    onLongStar: (() -> Unit)? = null,
+    onLongHash: (() -> Unit)? = null,
     keySize: Dp = 80.dp,
     keyColor: Color = Libre.colors.fill,
     textColor: Color = Libre.colors.textPrimary,
@@ -66,6 +68,8 @@ fun DialPad(
                     val long: (() -> Unit)? = when (c) {
                         '0' -> onLongZero
                         '1' -> onLongOne
+                        '*' -> onLongStar
+                        '#' -> onLongHash
                         else -> null
                     }
                     Box(

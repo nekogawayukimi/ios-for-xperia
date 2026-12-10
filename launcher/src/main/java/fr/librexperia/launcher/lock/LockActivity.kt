@@ -66,6 +66,11 @@ import fr.librexperia.design.LibreMotion
 import fr.librexperia.design.LibreTheme
 import fr.librexperia.design.glass
 import fr.librexperia.launcher.LibreLauncherApp
+import fr.librexperia.launcher.data.LockWeather
+import androidx.compose.foundation.Canvas
+import androidx.compose.foundation.layout.widthIn
+import androidx.compose.ui.semantics.contentDescription
+import androidx.compose.ui.semantics.semantics
 import fr.librexperia.launcher.notifications.NotificationRepository
 import fr.librexperia.launcher.ui.AgendaEvent
 import fr.librexperia.launcher.ui.MediaCard
@@ -148,6 +153,60 @@ private fun RoundWidget(icon: ImageVector, value: String, label: String) {
     }
 }
 
+/** Jauge ronde façon iOS : température au centre, arc min → max avec un point pour l'actuelle. */
+@Composable
+internal fun WeatherGauge(w: LockWeather?) {
+    Column(horizontalAlignment = Alignment.CenterHorizontally) {
+        Box(
+            Modifier
+                .size(64.dp)
+                .glass(CircleShape)
+                .semantics(mergeDescendants = true) {
+                    contentDescription = w?.let {
+                        "${it.label}, ${it.temperature} degrés" + (if (it.min != null && it.max != null) ", minimum ${it.min}, maximum ${it.max}" else "")
+                    } ?: "Météo indisponible"
+                },
+            contentAlignment = Alignment.Center,
+        ) {
+            val frac = w?.fraction
+            Canvas(Modifier.size(54.dp)) {
+                val stroke = 4.dp.toPx()
+                val inset = stroke / 2
+                val arcSize = androidx.compose.ui.geometry.Size(size.width - stroke, size.height - stroke)
+                val topLeft = androidx.compose.ui.geometry.Offset(inset, inset)
+                drawArc(
+                    brush = androidx.compose.ui.graphics.Brush.sweepGradient(
+                        listOf(Color(0xFF5AC8FA), Color(0xFFFFD60A), Color(0xFFFF9F0A), Color(0xFF5AC8FA)),
+                    ),
+                    startAngle = 135f, sweepAngle = 270f, useCenter = false, topLeft = topLeft, size = arcSize,
+                    alpha = if (frac == null) 0.3f else 1f,
+                    style = androidx.compose.ui.graphics.drawscope.Stroke(stroke, cap = androidx.compose.ui.graphics.StrokeCap.Round),
+                )
+                if (frac != null) {
+                    val angle = Math.toRadians((135f + 270f * frac).toDouble())
+                    val r = arcSize.width / 2
+                    val c = center
+                    val p = androidx.compose.ui.geometry.Offset(c.x + r * kotlin.math.cos(angle).toFloat(), c.y + r * kotlin.math.sin(angle).toFloat())
+                    drawCircle(Color.Black.copy(alpha = 0.5f), radius = stroke * 0.95f, center = p)
+                    drawCircle(Color.White, radius = stroke * 0.7f, center = p)
+                }
+            }
+            Column(horizontalAlignment = Alignment.CenterHorizontally) {
+                Text(w?.let { signed(it.temperature) + "°" } ?: "—", style = Libre.type.bodyStrong, color = Color.White, maxLines = 1)
+                if (w?.min != null && w.max != null) {
+                    Text("${signed(w.min)} ${signed(w.max)}", style = Libre.type.caption.copy(fontSize = 9.sp), color = Color.White.copy(alpha = 0.8f), maxLines = 1)
+                }
+            }
+        }
+        Text(
+            w?.place?.ifEmpty { null } ?: "Météo", style = Libre.type.caption, color = Color.White.copy(alpha = 0.8f),
+            modifier = Modifier.padding(top = 4.dp).widthIn(max = 80.dp), maxLines = 1, overflow = TextOverflow.Ellipsis,
+        )
+    }
+}
+
+private fun signed(v: Int) = if (v < 0) "−${-v}" else v.toString()
+
 @Composable
 private fun RoundButton(icon: ImageVector, label: String, active: Boolean = false, onClick: () -> Unit) {
     Box(
@@ -172,6 +231,8 @@ fun LockScreen(onUnlock: () -> Unit, onLaunch: (Intent) -> Unit) {
     val media by NotificationRepository.media.collectAsState()
     var nextEvent by remember { mutableStateOf<AgendaEvent?>(null) }
     LaunchedEffect(now / 300_000) { nextEvent = withContext(Dispatchers.IO) { loadUpcomingEvents(context, 1).firstOrNull() } }
+    var weather by remember { mutableStateOf<LockWeather?>(null) }
+    LaunchedEffect(now / 600_000) { weather = withContext(Dispatchers.IO) { LockWeather.load(context) } }
     val nextAlarm = remember(now / 60_000) { context.getSystemService(AlarmManager::class.java).nextAlarmClock?.triggerTime }
     // Contenu masqué si le réglage système le demande.
     val showPrivate = remember {
@@ -252,7 +313,8 @@ fun LockScreen(onUnlock: () -> Unit, onLaunch: (Intent) -> Unit) {
                 Icon(LibreIcons.Lock, null, tint = Color.White, modifier = Modifier.padding(top = 18.dp).size(20.dp))
                 Text(frenchDate(now), style = Libre.type.headline, color = Color.White, modifier = Modifier.padding(top = 10.dp))
                 Text(hhmm(now), style = Libre.type.display.copy(fontSize = 96.sp, lineHeight = 100.sp), color = Color.White)
-                Row(Modifier.padding(top = 8.dp), horizontalArrangement = Arrangement.spacedBy(22.dp)) {
+                Row(Modifier.padding(top = 8.dp), horizontalArrangement = Arrangement.spacedBy(16.dp)) {
+                    WeatherGauge(weather)
                     RoundWidget(LibreIcons.Battery, "${battery.percent} %", if (battery.charging) "En charge" else "Batterie")
                     RoundWidget(LibreIcons.Alarm, nextAlarm?.let { hhmm(it) } ?: "—", "Alarme")
                     RoundWidget(LibreIcons.Calendar, nextEvent?.let { if (it.allDay) "Jour" else hhmm(it.begin) } ?: "—", nextEvent?.title?.takeIf { showPrivate } ?: "Agenda")

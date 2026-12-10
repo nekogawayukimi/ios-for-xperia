@@ -263,6 +263,30 @@ class MessagesRepository(private val context: Context, private val contacts: Con
         Unit
     }
 
+    /** Conservation limitée : supprime les messages plus anciens que [cutoffMs]. */
+    suspend fun deleteOlderThan(cutoffMs: Long): Int = withContext(Dispatchers.IO) {
+        var n = 0
+        n += runCatching { cr.delete(Telephony.Sms.CONTENT_URI, "date < ? AND locked = 0", arrayOf(cutoffMs.toString())) }.getOrDefault(0)
+        n += runCatching { cr.delete(Telephony.Mms.CONTENT_URI, "date < ? AND locked = 0", arrayOf((cutoffMs / 1000L).toString())) }.getOrDefault(0)
+        n
+    }
+
+    /** Photos et vidéos échangées dans un fil (récentes d'abord). */
+    suspend fun sharedMedia(threadId: Long, limit: Int = 60): List<MessagePart> =
+        messages(threadId, 400).asReversed().flatMap { m -> m.parts.filter { it.isImage || it.isVideo } }.take(limit)
+
+    /** Liste de blocage d'Android (l'app SMS par défaut peut l'écrire). */
+    fun isBlockedInSystem(address: String): Boolean = isBlockedBySystem(address)
+
+    fun setBlocked(address: String, blocked: Boolean): Boolean = runCatching {
+        if (blocked) {
+            val v = ContentValues().apply { put(BlockedNumberContract.BlockedNumbers.COLUMN_ORIGINAL_NUMBER, address) }
+            cr.insert(BlockedNumberContract.BlockedNumbers.CONTENT_URI, v) != null
+        } else {
+            BlockedNumberContract.unblock(context, address) >= 0
+        }
+    }.getOrDefault(false)
+
     /** Recherche plein texte dans les SMS et le texte des MMS. */
     suspend fun search(query: String, pinned: Set<Long>, limit: Int = 60): List<SearchHit> = withContext(Dispatchers.IO) {
         val q = query.trim()

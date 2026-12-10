@@ -120,6 +120,17 @@ class CallLogRepository(private val context: Context) {
         runCatching { context.contentResolver.delete(CallLog.Calls.CONTENT_URI, null, null) }
     }
 
+    /** Appels manqués pas encore vus (pastille de l'onglet Récents). */
+    suspend fun countNewMissed(): Int = withContext(Dispatchers.IO) {
+        if (!canRead()) return@withContext 0
+        runCatching {
+            context.contentResolver.query(
+                CallLog.Calls.CONTENT_URI, arrayOf(CallLog.Calls._ID),
+                "${CallLog.Calls.TYPE} = ${CallLog.Calls.MISSED_TYPE} AND ${CallLog.Calls.NEW} = 1", null, null,
+            )?.use { it.count } ?: 0
+        }.getOrDefault(0)
+    }
+
     /** Marque les appels manqués comme vus (pastille de l'icône). */
     suspend fun markMissedRead() = withContext(Dispatchers.IO) {
         runCatching {

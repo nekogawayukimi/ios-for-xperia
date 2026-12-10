@@ -17,6 +17,7 @@ import androidx.compose.foundation.verticalScroll
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.getValue
+import androidx.compose.runtime.collectAsState
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.produceState
 import androidx.compose.runtime.remember
@@ -69,7 +70,8 @@ fun RecentDetailScreen(group: RecentGroup, nav: Nav) {
         if (!e.hidden) {
             Row(Modifier.fillMaxWidth().padding(16.dp), horizontalArrangement = Arrangement.spacedBy(10.dp)) {
                 ActionTile(PhoneIcons.Message, "message", { CallActions.openSms(context, e.number) }, Modifier.weight(1f))
-                ActionTile(PhoneIcons.Handset, "appel", { CallActions.placeCall(context, e.number) }, Modifier.weight(1f))
+                ActionTile(PhoneIcons.Handset, "appel", { CallActions.dial(context, e.number) }, Modifier.weight(1f))
+                ActionTile(PhoneIcons.Video, "vidéo", { CallActions.dial(context, e.number, video = true) }, Modifier.weight(1f))
                 if (match != null) {
                     ActionTile(PhoneIcons.Contacts, "fiche", { match?.let { CallActions.openContact(context, it.contactUri) } }, Modifier.weight(1f))
                 } else {
@@ -99,8 +101,48 @@ fun RecentDetailScreen(group: RecentGroup, nav: Nav) {
         }
         if (!e.hidden) {
             Spacer(Modifier.height(16.dp))
+            val prefs by app.settings.prefs.collectAsState(initial = fr.librexperia.phone.data.PhonePrefs())
+            val lines = remember { CallActions.simLines(context) }
+            val key = PhoneNumbers.normalize(e.number)
+            var starred by remember { mutableStateOf(false) }
+            androidx.compose.runtime.LaunchedEffect(match) {
+                starred = match?.let { m -> app.contacts.favorites().any { it.id == m.contactId } } == true
+            }
             CellGroup {
-                CellRow(title = PhoneNumbers.format(e.number), subtitle = match?.label ?: "numéro", showDivider = false)
+                CellRow(
+                    title = PhoneNumbers.format(e.number), subtitle = match?.label ?: "numéro",
+                    value = "Copier",
+                    onClick = {
+                        val cm = context.getSystemService(android.content.ClipboardManager::class.java)
+                        cm?.setPrimaryClip(android.content.ClipData.newPlainText("Numéro", e.number))
+                        Toast.makeText(context, "Numéro copié", Toast.LENGTH_SHORT).show()
+                    },
+                )
+                CellRow(title = "Partager le numéro", showDivider = match != null || lines.size > 1, onClick = {
+                    val send = android.content.Intent(android.content.Intent.ACTION_SEND).setType("text/plain")
+                        .putExtra(android.content.Intent.EXTRA_TEXT, (match?.name?.let { "$it : " } ?: "") + PhoneNumbers.format(e.number))
+                    runCatching { context.startActivity(android.content.Intent.createChooser(send, "Partager").addFlags(android.content.Intent.FLAG_ACTIVITY_NEW_TASK)) }
+                })
+                match?.let { m ->
+                    CellRow(
+                        title = if (starred) "Retirer des favoris" else "Ajouter aux favoris",
+                        showDivider = lines.size > 1,
+                        onClick = { scope.launch { if (app.contacts.setStarred(m.contactId, !starred)) starred = !starred } },
+                    )
+                }
+                if (lines.size > 1) {
+                    val current = prefs.preferredSims[key]
+                    CellRow(
+                        title = "Ligne préférée",
+                        value = lines.firstOrNull { it.id == current }?.let { "SIM ${it.slot}" } ?: "Par défaut",
+                        showDivider = false,
+                        onClick = {
+                            val ids = listOf("") + lines.map { it.id }
+                            val next = ids[(ids.indexOf(current ?: "").coerceAtLeast(0) + 1) % ids.size]
+                            scope.launch { app.settings.setPreferredSim(key, next) }
+                        },
+                    )
+                }
             }
             Spacer(Modifier.height(16.dp))
             CellGroup {

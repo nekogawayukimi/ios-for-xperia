@@ -17,6 +17,10 @@
     <uses-permission android:name="android.permission.INTERNET" />
     <uses-permission android:name="android.permission.ACCESS_NETWORK_STATE" />
     <uses-permission android:name="android.permission.CHANGE_NETWORK_STATE" />
+    <!-- Messages audio enregistrés dans l'app. -->
+    <uses-permission android:name="android.permission.RECORD_AUDIO" />
+    <!-- Réarmer les messages programmés après un redémarrage. -->
+    <uses-permission android:name="android.permission.RECEIVE_BOOT_COMPLETED" />
 
     <!-- Règles de blocage de l'app Téléphone Libre Xperia (« Bloquer aussi les SMS »).
          Déclarée ici aussi pour que l'ordre d'installation des deux apps n'importe pas. -->
@@ -37,6 +41,13 @@
         </intent>
         <intent>
             <action android:name="android.intent.action.DIAL" />
+        </intent>
+        <intent>
+            <action android:name="android.media.action.IMAGE_CAPTURE" />
+        </intent>
+        <intent>
+            <action android:name="android.intent.action.VIEW" />
+            <data android:scheme="https" />
         </intent>
     </queries>
 
@@ -122,6 +133,16 @@
         <receiver android:name=".transport.SendStatusReceiver" android:exported="false" />
         <receiver android:name=".receive.MmsDownloadedReceiver" android:exported="false" />
         <receiver android:name=".notify.NotificationActionReceiver" android:exported="false" />
+
+        <!-- Messages programmés : alarme interne, redémarrage, changement d'heure. -->
+        <receiver android:name=".schedule.ScheduledReceiver" android:exported="false">
+            <intent-filter>
+                <action android:name="android.intent.action.BOOT_COMPLETED" />
+                <action android:name="android.intent.action.MY_PACKAGE_REPLACED" />
+                <action android:name="android.intent.action.TIME_SET" />
+                <action android:name="android.intent.action.TIMEZONE_CHANGED" />
+            </intent-filter>
+        </receiver>
 
         <provider
             android:name="androidx.core.content.FileProvider"

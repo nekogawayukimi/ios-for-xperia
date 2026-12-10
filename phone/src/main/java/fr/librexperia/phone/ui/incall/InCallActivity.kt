@@ -32,6 +32,10 @@ import kotlinx.coroutines.launch
 class InCallActivity : ComponentActivity() {
     private var proximity: PowerManager.WakeLock? = null
     private var locked by mutableStateOf(false)
+    private var hasCamera by mutableStateOf(false)
+    private val cameraLauncher = registerForActivityResult(androidx.activity.result.contract.ActivityResultContracts.RequestPermission()) {
+        hasCamera = it
+    }
 
     override fun onCreate(savedInstanceState: Bundle?) {
         enableEdgeToEdge(
@@ -54,6 +58,8 @@ class InCallActivity : ComponentActivity() {
                     locked = locked,
                     onUnlockRequest = { requestUnlock() },
                     onFinish = { finishAndRemoveTask() },
+                    hasCamera = hasCamera,
+                    onNeedCamera = { cameraLauncher.launch(android.Manifest.permission.CAMERA) },
                 )
             }
             LaunchedEffect(Unit) {
@@ -83,6 +89,7 @@ class InCallActivity : ComponentActivity() {
     override fun onResume() {
         super.onResume()
         locked = getSystemService(KeyguardManager::class.java)?.isKeyguardLocked == true
+        hasCamera = checkSelfPermission(android.Manifest.permission.CAMERA) == android.content.pm.PackageManager.PERMISSION_GRANTED
     }
 
     override fun onStop() {

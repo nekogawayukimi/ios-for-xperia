@@ -4,7 +4,13 @@ import java.math.BigDecimal
 import kotlin.random.Random
 
 /** Un calcul terminé, gardé dans l'historique. */
-data class HistoryEntry(val expression: String, val result: String, val value: BigDecimal)
+data class HistoryEntry(
+    val expression: String,
+    val result: String,
+    val value: BigDecimal,
+    /** Heure du calcul (ms depuis 1970), pour grouper l'historique par jour. */
+    val time: Long = 0L,
+)
 
 /** Ce que l'écran doit afficher. */
 data class CalcDisplay(
@@ -12,7 +18,7 @@ data class CalcDisplay(
     val main: String,
     /** Ligne d'expression au-dessus (« 1 250 × 12 »). */
     val expression: String,
-    /** « C » pendant une saisie, « AC » sinon. */
+    /** « ⌫ » pendant une saisie au clavier, « C » sur un résultat de fonction, « AC » sinon. */
     val clearLabel: String,
     /** Opérateur en attente d'un second nombre (sa touche est mise en évidence). */
     val pendingOp: BinOp?,
@@ -28,7 +34,10 @@ data class CalcDisplay(
  * L'expression complète est gardée et calculée avec les priorités usuelles
  * (2 + 3 × 4 = 14) ; les fonctions scientifiques s'appliquent à la valeur affichée.
  */
-class Calculator(private val random: Random = Random.Default) {
+class Calculator(
+    private val random: Random = Random.Default,
+    private val now: () -> Long = System::currentTimeMillis,
+) {
     /** Nombre en cours : saisi au clavier ([typed] non nul) ou issu d'une fonction/constante. */
     private data class Operand(val value: BigDecimal, val label: String, val typed: String? = null)
 
@@ -53,6 +62,10 @@ class Calculator(private val random: Random = Random.Default) {
     var onHistory: (HistoryEntry) -> Unit = {}
 
     val maxDigits = 16
+
+    companion object {
+        const val BACKSPACE = "⌫"
+    }
 
     // ---------- Touches ----------
 
@@ -222,6 +235,11 @@ class Calculator(private val random: Random = Random.Default) {
         }
     }
 
+    /** Touche d'effacement : ⌫ efface un chiffre, C la valeur en cours, AC tout. */
+    fun clearKey() {
+        if (display().clearLabel == BACKSPACE) backspace() else clear()
+    }
+
     /** C : efface la saisie en cours ; AC : remet tout à zéro (mémoire et unité d'angle gardées). */
     fun clear() {
         if (operand != null && result == null && !error) {
@@ -290,7 +308,11 @@ class Calculator(private val random: Random = Random.Default) {
         return CalcDisplay(
             main = main,
             expression = expr,
-            clearLabel = if (o != null && result == null && !error) "C" else "AC",
+            clearLabel = when {
+                o == null || result != null || error -> "AC"
+                o?.typed != null -> BACKSPACE
+                else -> "C"
+            },
             pendingOp = if (o == null && result == null) (tokens.lastOrNull() as? Tok.Op)?.op else null,
             isError = error,
             angle = angle,
@@ -358,7 +380,7 @@ class Calculator(private val random: Random = Random.Default) {
     }
 
     private fun finish(expression: String, v: BigDecimal) {
-        val entry = HistoryEntry(expression, CalcFormat.value(v), v)
+        val entry = HistoryEntry(expression, CalcFormat.value(v), v, now())
         result = entry
         shown = v
         tokens.clear()

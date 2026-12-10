@@ -76,4 +76,81 @@ object Format {
         val gusts = forecast.current.windGusts.roundToInt()
         return if (gusts >= 20) "$sentence Rafales jusqu'à $gusts km/h." else sentence
     }
+
+    /** Libellé de l'indice européen de qualité de l'air (échelle de l'AEE). */
+    fun aqiLabel(aqi: Int): String = when {
+        aqi <= 20 -> "Bon"
+        aqi <= 40 -> "Correct"
+        aqi <= 60 -> "Moyen"
+        aqi <= 80 -> "Médiocre"
+        aqi <= 100 -> "Très mauvais"
+        else -> "Extrêmement mauvais"
+    }
+
+    fun aqiAdvice(aqi: Int): String = when {
+        aqi <= 40 -> "Qualité de l'air satisfaisante pour tous."
+        aqi <= 60 -> "Les personnes sensibles peuvent ressentir une gêne."
+        aqi <= 80 -> "Limitez les efforts prolongés en extérieur si vous êtes sensible."
+        else -> "Évitez les efforts en extérieur."
+    }
+
+    /** Visibilité : « 12 km », « 800 m ». */
+    fun visibility(meters: Double): String = when {
+        meters >= 10_000 -> "${(meters / 1000).roundToInt()} km"
+        meters >= 1_000 -> "%.1f km".format(java.util.Locale.FRANCE, meters / 1000)
+        else -> "${meters.roundToInt()} m"
+    }
+
+    fun visibilityNote(meters: Double): String = when {
+        meters >= 10_000 -> "Visibilité parfaite."
+        meters >= 4_000 -> "Bonne visibilité."
+        meters >= 1_000 -> "Visibilité réduite."
+        else -> "Brouillard : visibilité très faible."
+    }
+
+    fun pressure(hpa: Double): String = "${hpa.roundToInt()} hPa"
+
+    fun pressureNote(hpa: Double): String = when {
+        hpa < 1000 -> "Basse pression : temps souvent perturbé."
+        hpa > 1022 -> "Haute pression : temps souvent stable."
+        else -> "Pression normale."
+    }
+
+    /** « 8 h 17 min » de jour. */
+    fun duration(seconds: Double): String {
+        val total = (seconds / 60).roundToInt()
+        return "${total / 60} h ${"%02d".format(total % 60)} min"
+    }
+
+    /**
+     * Texte de la carte « Pluie dans l'heure », ou null s'il ne pleut pas
+     * et qu'aucune pluie n'est prévue dans les deux heures.
+     */
+    fun nextRain(quarters: List<QuarterPoint>, threshold: Double = 0.05): String? {
+        if (quarters.isEmpty()) return null
+        val wet = quarters.map { it.precipitation >= threshold }
+        if (wet.none { it }) return null
+        return if (wet.first()) {
+            val stop = wet.indexOfFirst { !it }
+            if (stop < 0) "Pluie pour les deux prochaines heures." else "Fin de la pluie vers ${quarterTime(quarters[stop].time)}."
+        } else {
+            val start = wet.indexOfFirst { it }
+            "Pluie prévue vers ${quarterTime(quarters[start].time)}."
+        }
+    }
+
+    private fun quarterTime(t: LocalDateTime): String = if (t.minute == 0) "${t.hour} h" else "${t.hour} h ${"%02d".format(t.minute)}"
+
+    /** Âge du dernier relevé : « à l'instant », « il y a 12 min », « à 14:05 ». */
+    fun updated(fetchedAtMillis: Long, nowMillis: Long = System.currentTimeMillis()): String {
+        val minutes = ((nowMillis - fetchedAtMillis) / 60_000).toInt()
+        return when {
+            minutes < 1 -> "à l'instant"
+            minutes < 60 -> "il y a $minutes min"
+            else -> {
+                val t = java.time.Instant.ofEpochMilli(fetchedAtMillis).atZone(java.time.ZoneId.systemDefault())
+                "à %02d:%02d".format(t.hour, t.minute)
+            }
+        }
+    }
 }

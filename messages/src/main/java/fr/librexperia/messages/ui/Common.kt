@@ -82,6 +82,14 @@ object MsgIcons {
     val Backup by lazy { icon("backup", "M7 18.5a4.5 4.5 0 0 1-.7-9 6 6 0 0 1 11.5 1.5 3.8 3.8 0 0 1-.8 7.5zM12 16v-6M9.5 12.5 12 10l2.5 2.5") }
     val Restore by lazy { icon("restore", "M7 18.5a4.5 4.5 0 0 1-.7-9 6 6 0 0 1 11.5 1.5 3.8 3.8 0 0 1-.8 7.5zM12 10v6M9.5 13.5 12 16l2.5-2.5") }
     val Key by lazy { icon("key", "M8 15.5a3.5 3.5 0 1 1 3-5.3h9v3h-2v2h-3v-2h-4a3.5 3.5 0 0 1-3 2.3z") }
+    val BellOff by lazy { icon("bell-off", "M6 16.5V11a6 6 0 0 1 9.2-5.1M18 10.5v6l1.5 1.5H6.5M10 20h4", "M4 4l16 16") }
+    val Select by lazy { icon("select", "M12 3.5a8.5 8.5 0 1 0 0 17 8.5 8.5 0 0 0 0-17z", "M8.5 12l2.5 2.5 4.5-5") }
+    val Report by lazy { icon("report", "M12 3.5l7 3v5c0 4.5-3 7.8-7 9-4-1.2-7-4.5-7-9v-5z", "M12 8v5M12 16h.01") }
+    val Block by lazy { icon("block", "M12 3.5a8.5 8.5 0 1 0 0 17 8.5 8.5 0 0 0 0-17zM6 6l12 12") }
+    val Schedule by lazy { icon("schedule", "M12 3.5a8.5 8.5 0 1 0 0 17 8.5 8.5 0 0 0 0-17z", "M12 7.5V12l3 2") }
+    val Stop by lazy { icon("stop", "M7 7h10v10H7z", filled = true) }
+    val ArrowDown by lazy { icon("arrow-down", "M12 5v14M6 13l6 6 6-6", stroke = 2.2f) }
+    val Subject by lazy { icon("subject", "M5 6h14M5 11h14M5 16h9") }
     val Group by lazy { icon("group", "M9 11a3 3 0 1 0 0-6 3 3 0 0 0 0 6zM3.5 19c.7-3 2.8-4.5 5.5-4.5s4.8 1.5 5.5 4.5M16 11a2.5 2.5 0 1 0 0-5M17 14.5c2 .3 3.2 1.8 3.6 4.5") }
 }
 

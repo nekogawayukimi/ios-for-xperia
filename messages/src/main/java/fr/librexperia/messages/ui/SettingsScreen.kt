@@ -19,7 +19,12 @@ import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.verticalScroll
 import androidx.compose.material3.Icon
 import androidx.compose.material3.Text
+import androidx.compose.foundation.layout.Box
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableStateOf
+import androidx.compose.runtime.remember
+import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.graphics.Color
@@ -51,10 +56,16 @@ interface SettingsActions {
     fun blockedNumbers()
     fun exportBackup()
     fun importBackup()
+    fun setShowSubject(v: Boolean)
+    fun setShowCounter(v: Boolean)
+    fun setKeepDays(v: Int)
+    fun openTrash()
 }
 
 @Composable
-fun SettingsScreen(prefs: MessagesPrefs, isDefaultApp: Boolean, sims: List<Sim>, actions: SettingsActions) {
+fun SettingsScreen(prefs: MessagesPrefs, isDefaultApp: Boolean, sims: List<Sim>, trashCount: Int, actions: SettingsActions) {
+    var pendingKeep by remember { mutableStateOf<Int?>(null) }
+    Box(Modifier.fillMaxSize()) {
     Column(
         Modifier
             .fillMaxSize()
@@ -65,7 +76,7 @@ fun SettingsScreen(prefs: MessagesPrefs, isDefaultApp: Boolean, sims: List<Sim>,
             .padding(bottom = 32.dp),
     ) {
         Row(Modifier.padding(start = 12.dp, top = 6.dp), verticalAlignment = Alignment.CenterVertically) {
-            GlassCircleButton(LibreIcons.ChevronLeft, "Retour", actions::back, size = 40.dp)
+            GlassCircleButton(LibreIcons.ChevronLeft, "Retour", actions::back, size = 44.dp)
         }
         LargeTitle("Réglages")
 
@@ -120,9 +131,19 @@ fun SettingsScreen(prefs: MessagesPrefs, isDefaultApp: Boolean, sims: List<Sim>,
                 trailing = { LibreSwitch(prefs.groupAsMms, actions::setGroupAsMms) },
             )
             CellRow(
-                "Longs messages en MMS", subtitle = "Au-delà de 3 SMS", showDivider = false,
+                "Longs messages en MMS", subtitle = "Au-delà de 3 SMS",
                 leading = { IconTile(LibreIcons.Notes, Color(0xFFFF9F43)) },
                 trailing = { LibreSwitch(prefs.longAsMms, actions::setLongAsMms) },
+            )
+            CellRow(
+                "Afficher le champ Objet", subtitle = "Un message avec objet part en MMS",
+                leading = { IconTile(MsgIcons.Subject, Color(0xFF8E8E93)) },
+                trailing = { LibreSwitch(prefs.showSubject, actions::setShowSubject) },
+            )
+            CellRow(
+                "Nombre de caractères", subtitle = "Caractères restants et nombre de SMS", showDivider = false,
+                leading = { IconTile(MsgIcons.Compose, Color(0xFF34C77B)) },
+                trailing = { LibreSwitch(prefs.showCounter, actions::setShowCounter) },
             )
         }
 
@@ -146,6 +167,36 @@ fun SettingsScreen(prefs: MessagesPrefs, isDefaultApp: Boolean, sims: List<Sim>,
             )
         }
 
+        SectionHeader("Historique")
+        CellGroup {
+            CellRow(
+                "Conserver les messages", showDivider = true,
+                leading = { IconTile(MsgIcons.Schedule, Color(0xFF6C5CE7)) },
+                trailing = {
+                    SegmentedControl(
+                        listOf("30 j", "1 an", "Toujours"),
+                        selected = when (prefs.keepDays) { 30 -> 0; 365 -> 1; else -> 2 },
+                        onSelect = { i ->
+                            val d = listOf(30, 365, 0)[i]
+                            if (d != 0 && (prefs.keepDays == 0 || d < prefs.keepDays)) pendingKeep = d else actions.setKeepDays(d)
+                        },
+                        modifier = Modifier.width(190.dp),
+                    )
+                },
+            )
+            CellRow(
+                "Supprimés récemment", value = if (trashCount > 0) trashCount.toString() else null, showChevron = true, showDivider = false,
+                leading = { IconTile(LibreIcons.Trash, Color(0xFFEB3B3B)) },
+                onClick = actions::openTrash,
+            )
+        }
+        if (prefs.keepDays > 0) {
+            Text(
+                "Les messages plus anciens que ${if (prefs.keepDays == 30) "30 jours" else "1 an"} sont supprimés automatiquement.",
+                style = Libre.type.footnote, color = Libre.colors.textSecondary, modifier = Modifier.padding(horizontal = 32.dp, vertical = 6.dp),
+            )
+        }
+
         SectionHeader("Sauvegarde")
         CellGroup {
             CellRow("Exporter les SMS", subtitle = "Fichier JSON local", showChevron = true, leading = { IconTile(MsgIcons.Backup, Color(0xFF2F7BF6)) }, onClick = actions::exportBackup)
@@ -164,5 +215,15 @@ fun SettingsScreen(prefs: MessagesPrefs, isDefaultApp: Boolean, sims: List<Sim>,
         Column(Modifier.fillMaxWidth(), horizontalAlignment = Alignment.CenterHorizontally, verticalArrangement = Arrangement.Center) {
             Text("Libre Xperia · Messages", style = Libre.type.caption, color = Libre.colors.textTertiary, modifier = Modifier.padding(top = 24.dp))
         }
+    }
+    pendingKeep?.let { d ->
+        ConfirmSheet(
+            "Supprimer les anciens messages ?",
+            "Les messages et pièces jointes de plus ${if (d == 30) "de 30 jours" else "d'un an"} seront supprimés définitivement de ce téléphone.",
+            "Supprimer",
+            onConfirm = { actions.setKeepDays(d); pendingKeep = null },
+            onDismiss = { pendingKeep = null },
+        )
+    }
     }
 }

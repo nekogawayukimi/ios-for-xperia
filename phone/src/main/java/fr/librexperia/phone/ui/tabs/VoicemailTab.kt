@@ -66,10 +66,18 @@ fun VoicemailTab(refreshTick: Int, nav: fr.librexperia.phone.ui.Nav) {
 
     Column(Modifier.fillMaxSize()) {
         TabTitle("Messagerie", nav, leading = {
-            Row {
+            Row(horizontalArrangement = Arrangement.spacedBy(6.dp)) {
                 GlassPillButton(
                     "Appeler", onClick = { CallActions.callVoicemail(context) },
                     icon = PhoneIcons.Handset,
+                    style = if (Libre.colors.isDark) GlassStyle.dark() else GlassStyle.light(),
+                    contentColor = Libre.colors.accent,
+                )
+                GlassPillButton(
+                    "Accueil", onClick = {
+                        android.widget.Toast.makeText(context, "Choisissez « message d'accueil » dans le menu du répondeur", android.widget.Toast.LENGTH_LONG).show()
+                        CallActions.callVoicemail(context)
+                    },
                     style = if (Libre.colors.isDark) GlassStyle.dark() else GlassStyle.light(),
                     contentColor = Libre.colors.accent,
                 )
@@ -121,7 +129,7 @@ fun VoicemailTab(refreshTick: Int, nav: fr.librexperia.phone.ui.Nav) {
                             VoicemailPlayer(v)
                             Row(Modifier.fillMaxWidth().padding(top = 8.dp), horizontalArrangement = Arrangement.SpaceBetween) {
                                 Text("Rappeler", color = Libre.colors.accent, style = Libre.type.bodyStrong,
-                                    modifier = Modifier.clickable { CallActions.placeCall(context, v.number) }.padding(6.dp))
+                                    modifier = Modifier.clickable { CallActions.dial(context, v.number) }.padding(6.dp))
                                 Text("Supprimer", color = Libre.colors.red, style = Libre.type.bodyStrong,
                                     modifier = Modifier.clickable { scope.launch { app.voicemail.delete(v); reload++ } }.padding(6.dp))
                             }

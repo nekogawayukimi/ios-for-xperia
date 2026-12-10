@@ -12,7 +12,7 @@ import androidx.compose.ui.geometry.Rect as ComposeRect
 import fr.librexperia.launcher.data.AppKey
 import fr.librexperia.launcher.data.HomeItem
 
-enum class Overlay { None, Search, ControlCenter, Notifications, Customize, WidgetPicker }
+enum class Overlay { None, Search, ControlCenter, Notifications, Customize, WidgetPicker, Recents }
 
 /** Menu contextuel ouvert par un appui long sur une icône. */
 data class ContextMenuRequest(
@@ -81,6 +81,13 @@ class HomeState {
         lastLaunch = null
         launchTick++
     }
+
+    /** Widget d'« Aujourd'hui » en cours de déplacement, et son décalage vertical (px). */
+    var todayDragId by mutableStateOf<String?>(null)
+    var todayDragOffset by androidx.compose.runtime.mutableFloatStateOf(0f)
+
+    /** Élément en cours de suppression (il rétrécit avant de disparaître). */
+    var removingId by mutableStateOf<String?>(null)
 
     /** Incrémenté à chaque retour sur l'accueil : déclenche la cascade des icônes. */
     var returnTick by mutableIntStateOf(0)

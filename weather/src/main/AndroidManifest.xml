@@ -8,6 +8,11 @@
     <uses-permission android:name="android.permission.ACCESS_COARSE_LOCATION" />
     <uses-permission android:name="android.permission.POST_NOTIFICATIONS" />
 
+    <!-- Temps actuel partagé avec le launcher (écran de verrouillage), apps de même signature seulement. -->
+    <permission
+        android:name="fr.librexperia.permission.READ_WEATHER"
+        android:protectionLevel="signature" />
+
     <application
         android:name=".WeatherApp"
         android:allowBackup="true"
@@ -65,5 +70,11 @@
                 android:name="android.appwidget.provider"
                 android:resource="@xml/widget_large_info" />
         </receiver>
+        <provider
+            android:name=".data.CurrentWeatherProvider"
+            android:authorities="fr.librexperia.weather.current"
+            android:exported="true"
+            android:readPermission="fr.librexperia.permission.READ_WEATHER"
+            android:writePermission="fr.librexperia.permission.READ_WEATHER" />
     </application>
 </manifest>
