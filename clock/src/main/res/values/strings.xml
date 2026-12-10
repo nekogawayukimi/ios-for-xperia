@@ -1,0 +1,17 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <string name="app_name">Horloge</string>
+    <string name="widget_clock">Horloge</string>
+    <string name="widget_clock_desc">Cadran analogique de l\'heure locale</string>
+    <string name="widget_world">Horloges du monde</string>
+    <string name="widget_world_desc">Jusqu\'à 4 villes de l\'onglet Horloges</string>
+    <string name="widget_digital">Heure et date</string>
+    <string name="widget_digital_desc">Heure numérique, date et prochaine alarme</string>
+    <string name="widget_stopwatch">Chrono</string>
+    <string name="widget_stopwatch_desc">Temps en cours, boutons pause et tour</string>
+    <string name="widget_timer">Minuteur</string>
+    <string name="widget_timer_desc">Temps restant et barre de progression</string>
+    <string name="widget_timer_empty">Aucun minuteur\nTouchez pour en lancer un</string>
+    <string name="widget_alarm">Prochaine alarme</string>
+    <string name="widget_alarm_desc">Heure et jour de la prochaine alarme</string>
+</resources>
