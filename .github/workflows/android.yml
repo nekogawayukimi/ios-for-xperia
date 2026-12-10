@@ -43,7 +43,7 @@ jobs:
           VERRE_KEYSTORE_PASSWORD: ${{ secrets.VERRE_KEYSTORE_PASSWORD }}
           VERRE_KEY_ALIAS: ${{ secrets.VERRE_KEY_ALIAS }}
           VERRE_KEY_PASSWORD: ${{ secrets.VERRE_KEY_PASSWORD }}
-        run: ./gradlew testDebugUnitTest --stacktrace
+        run: ./gradlew testDebugUnitTest --continue
 
       - name: APK de release
         env:

@@ -6,6 +6,7 @@ import androidx.compose.foundation.background
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.gestures.detectHorizontalDragGestures
 import androidx.compose.foundation.gestures.detectTapGestures
+import androidx.compose.foundation.gestures.detectVerticalDragGestures
 import androidx.compose.foundation.interaction.MutableInteractionSource
 import androidx.compose.foundation.interaction.collectIsPressedAsState
 import androidx.compose.foundation.layout.Arrangement
@@ -332,7 +333,7 @@ fun GlassSlider(
             .pointerInput(vertical) {
                 var v = 0f
                 if (vertical) {
-                    androidx.compose.foundation.gestures.detectVerticalDragGestures(onDragStart = { v = current }) { change, drag ->
+                    detectVerticalDragGestures(onDragStart = { v = current }) { change, drag ->
                         change.consume()
                         v = (v - drag / size.height).coerceIn(0f, 1f)
                         onChange(v)
