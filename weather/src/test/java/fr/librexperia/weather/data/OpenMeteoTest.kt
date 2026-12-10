@@ -17,7 +17,12 @@ class OpenMeteoTest {
           "latitude": 48.86, "longitude": 2.34, "timezone": "Europe/Paris", "utc_offset_seconds": 3600,
           "current": {"time": "2026-12-10T12:30", "temperature_2m": 7.2, "apparent_temperature": 4.1,
             "weather_code": 0, "is_day": 1, "wind_speed_10m": 12.3, "wind_direction_10m": 45,
-            "wind_gusts_10m": 25.4, "relative_humidity_2m": 71, "precipitation": 0.0},
+            "wind_gusts_10m": 25.4, "relative_humidity_2m": 71, "precipitation": 0.0,
+            "pressure_msl": 1024.6, "dew_point_2m": 2.3, "visibility": 24140.0, "cloud_cover": 12},
+          "minutely_15": {
+            "time": ["2026-12-10T12:30", "2026-12-10T12:45", "2026-12-10T13:00", "2026-12-10T13:15", "2026-12-10T13:30"],
+            "precipitation": [0.0, 0.0, 0.2, 0.4, null]
+          },
           "hourly": {
             "time": [${hours.joinToString(",")}],
             "temperature_2m": [${(0 until 48).joinToString(",") { if (it == 20) "null" else (it % 10).toString() }}],
@@ -34,7 +39,9 @@ class OpenMeteoTest {
             "sunset": ["2026-12-10T16:53", "2026-12-11T16:53"],
             "uv_index_max": [1.2, 0.9],
             "precipitation_sum": [0.0, 3.4],
-            "precipitation_probability_max": [5, 80]
+            "precipitation_probability_max": [5, 80],
+            "wind_gusts_10m_max": [31.0, 45.2],
+            "daylight_duration": [29820.5, 29760.0]
           }
         }
     """.trimIndent()
@@ -119,6 +126,53 @@ class OpenMeteoTest {
         assertEquals("Nuit claire", WeatherCodes.label(0, isDay = false))
         assertEquals(Sky.Storm, WeatherCodes.sky(99, true))
         assertEquals(Sky.ClearNight, WeatherCodes.sky(1, false))
+    }
+
+    @Test
+    fun parsesDetailsAndQuarters() {
+        val f = OpenMeteo.parseForecast(sample, 0L)
+        assertEquals(1024.6, f.current.pressure!!, 0.001)
+        assertEquals(24140.0, f.current.visibility!!, 0.001)
+        assertEquals(31.0, f.daily[0].windGustsMax!!, 0.001)
+        assertEquals("8 h 17 min", Format.duration(f.daily[0].daylightSeconds!!))
+        assertEquals(5, f.nextQuarters().size)
+        assertEquals("Pluie prévue vers 13 h.", Format.nextRain(f.nextQuarters()))
+        assertNull(f.airQuality)
+    }
+
+    @Test
+    fun nextRainEndsAndAbsent() {
+        val t = LocalDateTime.of(2026, 12, 10, 9, 0)
+        val raining = listOf(1.0, 0.6, 0.0, 0.0).mapIndexed { i, p -> QuarterPoint(t.plusMinutes(15L * i), p) }
+        assertEquals("Fin de la pluie vers 9 h 30.", Format.nextRain(raining))
+        assertNull(Format.nextRain(raining.map { it.copy(precipitation = 0.0) }))
+    }
+
+    @Test
+    fun parsesAirQuality() {
+        val air = """{"current":{"time":"2026-12-10T12:00","european_aqi":34,"pm2_5":8.1,"pm10":12.6,"nitrogen_dioxide":null,"ozone":40.0}}"""
+        val f = OpenMeteo.parseForecast(sample, 0L, air)
+        assertEquals(34, f.airQuality?.europeanAqi)
+        assertNull(f.airQuality?.no2)
+        assertEquals("Correct", Format.aqiLabel(34))
+        assertNull(OpenMeteo.parseForecast(sample, 0L, "{}").airQuality)
+    }
+
+    @Test
+    fun moonPhases() {
+        // Pleine lune du 4 décembre 2025, nouvelle lune du 20 décembre 2025 (UTC).
+        assertEquals("Pleine lune", Moon.phaseName(LocalDateTime.of(2025, 12, 4, 23, 0)))
+        assertTrue(Moon.illumination(LocalDateTime.of(2025, 12, 4, 23, 0)) > 0.97)
+        assertEquals("Nouvelle lune", Moon.phaseName(LocalDateTime.of(2025, 12, 20, 1, 0)))
+        assertTrue(Moon.illumination(LocalDateTime.of(2025, 12, 20, 1, 0)) < 0.03)
+    }
+
+    @Test
+    fun formatsDetails() {
+        assertEquals("24 km", Format.visibility(24140.0))
+        assertEquals("2,5 km", Format.visibility(2500.0))
+        assertEquals("800 m", Format.visibility(800.0))
+        assertEquals("il y a 12 min", Format.updated(0L, 12 * 60_000L))
     }
 
     @Test
