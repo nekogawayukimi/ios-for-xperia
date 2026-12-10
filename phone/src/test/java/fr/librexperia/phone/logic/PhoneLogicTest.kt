@@ -27,6 +27,8 @@ class PhoneLogicTest {
         assertEquals("+33 6 12 34 56 78", PhoneNumbers.format("+33612345678"))
         assertEquals("*#21#", PhoneNumbers.format("*#21#"))
         assertEquals("112", PhoneNumbers.format("112"))
+        assertEquals("01 23 45 67 89,1234#", PhoneNumbers.format("0123456789,1234#"))
+        assertEquals("0123456789;12", PhoneNumbers.dialable("01 23 45 67 89 ; 12"))
     }
 
     @Test fun initials() {
@@ -79,6 +81,9 @@ class PhoneLogicTest {
         assertEquals("**61*+33612345678**20#", GsmCodes.enableForward(GsmCodes.Forward.NoReply, "+33 6 12 34 56 78", 20))
         assertEquals("##67#", GsmCodes.disableForward(GsmCodes.Forward.Busy))
         assertEquals("*#62#", GsmCodes.queryForward(GsmCodes.Forward.Unreachable))
+        assertEquals("#31#0612345678", GsmCodes.withHiddenNumber("06 12 34 56 78"))
+        assertEquals("112", GsmCodes.withHiddenNumber("112"))
+        assertEquals("*#21#", GsmCodes.withHiddenNumber("*#21#"))
         assertTrue(GsmCodes.isServiceCode("*#06#"))
         assertFalse(GsmCodes.isServiceCode("0612345678"))
     }

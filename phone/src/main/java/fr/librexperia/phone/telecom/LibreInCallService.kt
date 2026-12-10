@@ -26,6 +26,7 @@ class LibreInCallService : InCallService() {
         super.onCallAdded(call)
         CallManager.add(call)
         val state = call.details.state
+        if (state == Call.STATE_RINGING) CallManager.calls.value.firstOrNull { it.call === call }?.let { CallAnnouncer.onIncoming(this, it.id) }
         val locked = getSystemService(KeyguardManager::class.java)?.isKeyguardLocked == true
         // Appel sortant, ou appel entrant téléphone déverrouillé : écran plein tout de suite.
         // Téléphone verrouillé : la notification plein écran ouvre l'écran (glisser pour répondre).

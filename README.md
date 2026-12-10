@@ -89,6 +89,13 @@ Pile : Kotlin 2.2, Jetpack Compose, minSdk 31, targetSdk/compileSdk 36, arm64.
 - Renvoi d'appel par SIM via les codes GSM (**21*, **67*, **61* avec délai, **62*, ##002#,
   vérification *#..#), double appel *43#, repli vers les réglages d'appel d'Android.
 - Sonnerie générale et sonneries par contact (jouées par Android), réponses par message.
+- Appels vidéo opérateur (ViLTE) : passage en vidéo, réponse en audio seul, aperçu caméra,
+  caméra avant/arrière, retour en audio. Conférence : liste des participants, « Privé », « Fin ».
+- Recherche et « Effacer tout » dans Récents ; détail : vidéo, copier, partager, favori,
+  ligne préférée par numéro. Clavier : pause (appui long *), attente (appui long #), coller.
+- Accessibilité et confidentialité : annonce vocale des appels (toujours ou avec casque),
+  réponse automatique, silence pour les appels inconnus, masquer mon numéro (#31#),
+  accès aux réglages RTT/ATS d'Android. Raccourcis « Réglages » et « Clavier » sur l'icône.
 
 ## Télécharger les APK
 

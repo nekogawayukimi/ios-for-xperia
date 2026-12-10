@@ -25,13 +25,16 @@ class LibreCallScreeningService : CallScreeningService() {
         val number = if (hidden) null else details.handle?.schemeSpecificPart
         // Android laisse quelques secondes pour répondre : réponse asynchrone, réglages lus en 2 s au plus.
         app.appScope.launch(Dispatchers.IO) {
+            var silenceUnknown = false
             val decision = withTimeoutOrNull(2000) {
-                val cfg = app.settings.current().blockConfig
+                val prefs = app.settings.current()
                 val isContact = app.contacts.isContactBlocking(number)
-                cfg.decide(number, isContact)
+                silenceUnknown = prefs.silenceUnknown && !isContact
+                prefs.blockConfig.decide(number, isContact)
             } ?: BlockDecision.Allow
             val response = when (decision) {
-                BlockDecision.Allow -> CallResponse.Builder().build()
+                // « Silence pour les appels inconnus » : pas de sonnerie, l'appel part sur la messagerie.
+                BlockDecision.Allow -> CallResponse.Builder().setSilenceCall(silenceUnknown).build()
                 is BlockDecision.Block -> {
                     decision.ruleId?.let { id -> app.settings.incrementRuleCount(id) }
                     CallResponse.Builder()

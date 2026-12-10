@@ -76,7 +76,8 @@ fun KeypadTab(
         val ok = if (GsmCodes.isServiceCode(number)) {
             CallActions.sendServiceCode(context, number, simFor(context, prefs))
         } else {
-            CallActions.placeCall(context, number, simFor(context, prefs))
+            CallActions.dial(context, number)
+            true
         }
         if (ok) {
             onNumber("")
@@ -106,7 +107,18 @@ fun KeypadTab(
             fontFamily = Libre.type.body.fontFamily,
             maxLines = 1,
             textAlign = TextAlign.Center,
-            modifier = Modifier.fillMaxWidth().padding(horizontal = 24.dp).height(50.dp),
+            modifier = Modifier.fillMaxWidth().padding(horizontal = 24.dp).height(50.dp)
+                .combinedClickable(
+                    interactionSource = null, indication = null,
+                    onLongClickLabel = "Coller",
+                    onLongClick = {
+                        val clip = context.getSystemService(android.content.ClipboardManager::class.java)?.primaryClip
+                        val text = clip?.takeIf { it.itemCount > 0 }?.getItemAt(0)?.coerceToText(context)?.toString().orEmpty()
+                        val pasted = PhoneNumbers.dialable(text)
+                        if (pasted.isNotEmpty()) onNumber(pasted)
+                    },
+                    onClick = {},
+                ),
         )
         Box(Modifier.height(44.dp), contentAlignment = Alignment.Center) {
             when {
@@ -133,6 +145,9 @@ fun KeypadTab(
             onKey = { c -> dtmf(c); onNumber(number + c) },
             onLongZero = { onNumber(number + "+") },
             onLongOne = { CallActions.callVoicemail(context, simFor(context, prefs)) },
+            // Comme sur iOS : appui long sur * = pause (« , »), sur # = attente (« ; »).
+            onLongStar = { onNumber("$number,") },
+            onLongHash = { onNumber("$number;") },
         )
         Spacer(Modifier.height(18.dp))
         Row(

@@ -17,6 +17,19 @@ object PhoneNumbers {
     }
 
     /**
+     * Chaîne à composer : comme [clean], en gardant les pauses « , » (2 s) et les attentes « ; »
+     * qui envoient les chiffres suivants en tonalités une fois l'appel établi.
+     */
+    fun dialable(raw: String): String = buildString {
+        raw.forEachIndexed { i, c ->
+            when {
+                c.isDigit() || c == '*' || c == '#' || c == ',' || c == ';' -> append(c)
+                c == '+' && isEmpty() && i == raw.indexOfFirst { !it.isWhitespace() } -> append(c)
+            }
+        }
+    }
+
+    /**
      * Forme nationale française pour comparer des numéros :
      * « +33 1 62 … », « 0033 162 … » et « 0162 … » donnent « 0162… ».
      * Les numéros étrangers gardent leur indicatif sous la forme « +44… ».
@@ -52,6 +65,10 @@ object PhoneNumbers {
     fun format(raw: String): String {
         val c = clean(raw)
         if (c.isEmpty()) return ""
+        if (raw.contains(',') || raw.contains(';')) {
+            val i = raw.indexOfFirst { it == ',' || it == ';' }
+            return format(raw.substring(0, i)) + raw.substring(i).filter { it.isDigit() || it == ',' || it == ';' || it == '*' || it == '#' }
+        }
         if (c.contains('*') || c.contains('#')) return c
         return when {
             c.startsWith("+33") && c.length <= 12 -> {

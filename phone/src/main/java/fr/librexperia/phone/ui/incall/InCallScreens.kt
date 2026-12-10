@@ -76,10 +76,18 @@ private val GreenCall = Color(0xFF34C77B)
 private val RedCall = Color(0xFFEB3B3B)
 private val OrangeCall = Color(0xFFFF9F43)
 
-private enum class Overlay { None, Keypad, Transfer, Audio, Replies }
+private enum class Overlay { None, Keypad, Transfer, Audio, Replies, Conference }
 
 @Composable
-fun InCallRoot(prefs: PhonePrefs, locked: Boolean, onUnlockRequest: () -> Unit, onFinish: () -> Unit) {
+fun InCallRoot(
+    prefs: PhonePrefs,
+    locked: Boolean,
+    onUnlockRequest: () -> Unit,
+    onFinish: () -> Unit,
+    hasCamera: Boolean = false,
+    onNeedCamera: () -> Unit = {},
+) {
+    val video by fr.librexperia.phone.telecom.VideoController.state.collectAsState()
     val calls by CallManager.calls.collectAsState()
     val audio by CallManager.audio.collectAsState()
     val lastEnded by CallManager.lastEnded.collectAsState()
@@ -98,6 +106,7 @@ fun InCallRoot(prefs: PhonePrefs, locked: Boolean, onUnlockRequest: () -> Unit, 
             ringing != null && others.isNotEmpty() -> "waiting"
             ringing != null -> "incoming"
             others.size >= 2 -> "two"
+            others.firstOrNull()?.let { it.isVideo && it.isActive } == true -> "video"
             else -> "single"
         }
         AnimatedContent(screen, transitionSpec = { fadeIn(tween(200)) togetherWith fadeOut(tween(150)) }, label = "screen") { s ->
@@ -112,6 +121,7 @@ fun InCallRoot(prefs: PhonePrefs, locked: Boolean, onUnlockRequest: () -> Unit, 
                     call = ringing, locked = locked, prefs = prefs,
                     onMessage = { repliesFor = ringing.id; overlay = Overlay.Replies },
                 )
+                "video" -> others.firstOrNull()?.let { VideoCallScreen(it, audio, hasCamera, onNeedCamera) }
                 "two" -> TwoCallsScreen(
                     calls = others, audio = audio, consultFrom = consultFrom,
                     onKeypad = { overlay = Overlay.Keypad },
@@ -125,6 +135,11 @@ fun InCallRoot(prefs: PhonePrefs, locked: Boolean, onUnlockRequest: () -> Unit, 
                         onTransfer = { overlay = Overlay.Transfer },
                         onAudio = { overlay = Overlay.Audio },
                         onUnlockRequest = onUnlockRequest,
+                        onConference = { overlay = Overlay.Conference },
+                        onVideo = {
+                            if (!hasCamera) onNeedCamera()
+                            fr.librexperia.phone.telecom.VideoController.requestUpgrade(c.call)
+                        },
                     )
                 }
             }
@@ -144,7 +159,20 @@ fun InCallRoot(prefs: PhonePrefs, locked: Boolean, onUnlockRequest: () -> Unit, 
                     QuickRepliesSheet(target, prefs.quickReplies, onClose = { overlay = Overlay.None })
                 }
             }
+            Overlay.Conference -> active?.let { ConferenceSheet(it, onClose = { overlay = Overlay.None }) }
             Overlay.None -> Unit
+        }
+        val upgradeId = video.upgradeRequestFrom
+        val upgradeCall = upgradeId?.let { id -> calls.firstOrNull { it.id == id } }
+        if (upgradeCall != null) {
+            UpgradePrompt(
+                upgradeCall,
+                onAccept = {
+                    if (!hasCamera) onNeedCamera()
+                    fr.librexperia.phone.telecom.VideoController.answerUpgrade(upgradeCall.call, true)
+                },
+                onDecline = { fr.librexperia.phone.telecom.VideoController.answerUpgrade(upgradeCall.call, false) },
+            )
         }
     }
     LaunchedEffect(calls.isEmpty()) { if (calls.isEmpty()) overlay = Overlay.None }
@@ -214,7 +242,7 @@ private fun simLabel(context: android.content.Context, call: CallUi): String {
 private fun IncomingScreen(call: CallUi, locked: Boolean, prefs: PhonePrefs, onMessage: () -> Unit) {
     val context = LocalContext.current
     Box(Modifier.fillMaxSize()) {
-        CallerHeader(call, simLabel(context, call), call.label)
+        CallerHeader(call, (if (call.isVideo) "Appel vidéo" else simLabel(context, call)), call.label)
         Column(
             Modifier.align(Alignment.BottomCenter).fillMaxWidth().navigationBarsPadding().padding(bottom = 40.dp, start = 28.dp, end = 28.dp),
             horizontalAlignment = Alignment.CenterHorizontally,
@@ -232,9 +260,12 @@ private fun IncomingScreen(call: CallUi, locked: Boolean, prefs: PhonePrefs, onM
                 Spacer(Modifier.height(20.dp))
                 RoundCallButton(PhoneIcons.HangUp, "Refuser", size = 60.dp, background = RedCall, onClick = { CallManager.reject(call.id) })
             } else {
-                Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.SpaceBetween) {
+                Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.SpaceBetween, verticalAlignment = Alignment.Bottom) {
                     RoundCallButton(PhoneIcons.HangUp, "Refuser", size = 80.dp, background = RedCall, onClick = { CallManager.reject(call.id) })
-                    AnsweringButton { CallManager.answer(call.id) }
+                    if (call.isVideo) {
+                        RoundCallButton(PhoneIcons.Handset, "Audio seul", size = 60.dp, onClick = { CallManager.answer(call.id, audioOnly = true) })
+                    }
+                    AnsweringButton(video = call.isVideo) { CallManager.answer(call.id) }
                 }
             }
         }
@@ -243,11 +274,11 @@ private fun IncomingScreen(call: CallUi, locked: Boolean, prefs: PhonePrefs, onM
 
 /** Bouton « Accepter » qui oscille doucement pour attirer l'œil. */
 @Composable
-private fun AnsweringButton(onAnswer: () -> Unit) {
+private fun AnsweringButton(video: Boolean = false, onAnswer: () -> Unit) {
     val t = rememberInfiniteTransition(label = "ring")
     val wiggle by t.animateFloat(0f, 1f, infiniteRepeatable(tween(900), RepeatMode.Reverse), label = "wiggle")
     Box(Modifier.offset { IntOffset(0, (-4 * wiggle).dp.roundToPx()) }) {
-        RoundCallButton(PhoneIcons.Handset, "Accepter", size = 80.dp, background = GreenCall, onClick = onAnswer)
+        RoundCallButton(if (video) PhoneIcons.Video else PhoneIcons.Handset, "Accepter", size = 80.dp, background = GreenCall, onClick = onAnswer)
     }
 }
 
@@ -404,10 +435,20 @@ private fun OngoingScreen(
     onTransfer: () -> Unit,
     onAudio: () -> Unit,
     onUnlockRequest: () -> Unit,
+    onConference: () -> Unit,
+    onVideo: () -> Unit,
 ) {
     val context = LocalContext.current
     Box(Modifier.fillMaxSize()) {
         CallerHeader(call, null, statusLine(call))
+        if (call.canManageConference) {
+            Text(
+                "Gérer la conférence", color = Color.White, style = Libre.type.bodyStrong,
+                modifier = Modifier.align(Alignment.TopCenter).statusBarsPadding().padding(top = 300.dp)
+                    .clip(CircleShape).background(Color.White.copy(alpha = 0.16f)).clickableNoRipple(onConference)
+                    .padding(horizontal = 16.dp, vertical = 8.dp),
+            )
+        }
         Column(
             Modifier.align(Alignment.BottomCenter).fillMaxWidth().navigationBarsPadding().padding(bottom = 48.dp, start = 28.dp, end = 28.dp),
             horizontalAlignment = Alignment.CenterHorizontally,
@@ -415,9 +456,7 @@ private fun OngoingScreen(
         ) {
             Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.SpaceBetween) {
                 SpeakerButton(audio, onAudio)
-                RoundCallButton(PhoneIcons.Video, "Vidéo", enabled = call.canVideo && call.isActive, onClick = {
-                    Toast.makeText(context, "Les appels vidéo opérateur arrivent dans une prochaine version", Toast.LENGTH_SHORT).show()
-                })
+                RoundCallButton(PhoneIcons.Video, "Vidéo", enabled = call.canVideo && call.isActive, onClick = onVideo)
                 RoundCallButton(PhoneIcons.MicOff, "Silence", selected = audio.muted, onClick = { CallManager.setMuted(!audio.muted) })
             }
             Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.SpaceBetween) {

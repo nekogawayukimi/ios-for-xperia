@@ -13,6 +13,7 @@ import android.telecom.PhoneAccountHandle
 import android.telecom.TelecomManager
 import android.telephony.TelephonyManager
 import android.widget.Toast
+import kotlinx.coroutines.launch
 import fr.librexperia.phone.logic.PhoneNumbers
 
 /** Ligne téléphonique (SIM) utilisable pour appeler. */
@@ -48,17 +49,36 @@ object CallActions {
      * « choix du compte » et l'écran d'appel propose les lignes.
      */
     @SuppressLint("MissingPermission")
-    fun placeCall(context: Context, number: String, account: PhoneAccountHandle? = null): Boolean {
-        val clean = PhoneNumbers.clean(number).ifEmpty { return false }
+    fun placeCall(context: Context, number: String, account: PhoneAccountHandle? = null, video: Boolean = false): Boolean {
+        val clean = PhoneNumbers.dialable(number).ifEmpty { return false }
         val uri = Uri.fromParts("tel", clean, null)
         val extras = Bundle()
         if (account != null) extras.putParcelable(TelecomManager.EXTRA_PHONE_ACCOUNT_HANDLE, account)
+        if (video) extras.putInt(TelecomManager.EXTRA_START_CALL_WITH_VIDEO_STATE, android.telecom.VideoProfile.STATE_BIDIRECTIONAL)
         return try {
             telecom(context).placeCall(uri, extras)
             true
         } catch (e: SecurityException) {
             Toast.makeText(context, "Autorisez les appels pour l'app Téléphone", Toast.LENGTH_LONG).show()
             false
+        }
+    }
+
+    /**
+     * Compose en appliquant les réglages : ligne préférée du numéro, sinon SIM par défaut
+     * (sinon Android demande) ; préfixe #31# si « Masquer mon numéro » est activé.
+     */
+    fun dial(context: Context, number: String, video: Boolean = false) {
+        val app = fr.librexperia.phone.PhoneApp.instance
+        app.appScope.launch {
+            val prefs = app.settings.current()
+            val lines = simLines(context)
+            val wanted = prefs.preferredSims[PhoneNumbers.normalize(number)]?.takeIf { it.isNotBlank() } ?: prefs.defaultSim
+            val account = lines.firstOrNull { it.id == wanted }?.handle
+            val target = if (prefs.hideMyNumber) fr.librexperia.phone.logic.GsmCodes.withHiddenNumber(number) else number
+            kotlinx.coroutines.withContext(kotlinx.coroutines.Dispatchers.Main) {
+                placeCall(context, target, account, video)
+            }
         }
     }
 

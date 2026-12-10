@@ -34,6 +34,18 @@ object GsmCodes {
     const val CALL_WAITING_OFF = "#43#"
     const val CALL_WAITING_QUERY = "*#43#"
 
+    /** Présentation du numéro (CLIR) : préfixe par appel pour masquer ou afficher son numéro. */
+    const val HIDE_NUMBER_PREFIX = "#31#"
+    const val SHOW_NUMBER_PREFIX = "*31#"
+    const val CLIR_QUERY = "*#31#"
+
+    /** Numéro à composer pour masquer son numéro sur cet appel (sauf urgences et codes). */
+    fun withHiddenNumber(number: String): String {
+        val c = PhoneNumbers.dialable(number)
+        if (c.isEmpty() || isServiceCode(c) || PhoneNumbers.isEmergency(c) || c.startsWith(HIDE_NUMBER_PREFIX)) return c
+        return HIDE_NUMBER_PREFIX + c
+    }
+
     /** Délais acceptés par les réseaux pour « si pas de réponse » (pas de 5 s). */
     val NO_REPLY_DELAYS = listOf(5, 10, 15, 20, 25, 30)
 
