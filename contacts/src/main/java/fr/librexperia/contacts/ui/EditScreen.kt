@@ -495,7 +495,6 @@ fun ContactEditScreen(
             customLabelFor = null
         }
     }
-    }
 }
 
 private fun <T> List<Item<T>>.replace(i: Int, f: (Item<T>) -> Item<T>): List<Item<T>> =
