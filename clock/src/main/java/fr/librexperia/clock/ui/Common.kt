@@ -28,10 +28,15 @@ import androidx.compose.foundation.layout.windowInsetsPadding
 import androidx.compose.foundation.layout.asPaddingValues
 import androidx.compose.foundation.layout.imePadding
 import androidx.compose.foundation.layout.navigationBars
-import androidx.compose.material3.ExperimentalMaterial3Api
-import androidx.compose.material3.SwipeToDismissBox
-import androidx.compose.material3.SwipeToDismissBoxValue
-import androidx.compose.material3.rememberSwipeToDismissBoxState
+import androidx.compose.animation.core.Animatable
+import androidx.compose.animation.core.spring
+import androidx.compose.foundation.gestures.detectHorizontalDragGestures
+import androidx.compose.runtime.mutableFloatStateOf
+import androidx.compose.runtime.rememberCoroutineScope
+import androidx.compose.runtime.setValue
+import androidx.compose.ui.input.pointer.pointerInput
+import androidx.compose.ui.layout.onSizeChanged
+import kotlinx.coroutines.launch
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.rememberUpdatedState
 import androidx.compose.foundation.shape.CircleShape
@@ -192,35 +197,55 @@ fun DeleteBadge(onClick: () -> Unit) {
     }
 }
 
-/** Ligne qu'on balaie vers la gauche pour la supprimer (fond rouge « Supprimer »). */
-@OptIn(ExperimentalMaterial3Api::class)
+/**
+ * Ligne qu'on balaie vers la gauche pour la supprimer (fond rouge « Supprimer »).
+ * Geste maison : le SwipeToDismissBox de Material peut se déclencher tout seul quand
+ * la ligne apparaît (ancres à zéro), ce qui supprimait l'élément juste créé.
+ */
 @Composable
 fun SwipeToDelete(key: Any, enabled: Boolean = true, onDelete: () -> Unit, content: @Composable () -> Unit) {
     val onDel by rememberUpdatedState(onDelete)
-    val state = rememberSwipeToDismissBoxState(
-        confirmValueChange = { v ->
-            if (v == SwipeToDismissBoxValue.EndToStart) onDel()
-            v == SwipeToDismissBoxValue.EndToStart
-        },
-        positionalThreshold = { it * 0.4f },
-    )
-    androidx.compose.runtime.key(key) {
-        SwipeToDismissBox(
-            state = state,
-            enableDismissFromStartToEnd = false,
-            enableDismissFromEndToStart = enabled,
-            gesturesEnabled = enabled,
-            backgroundContent = {
-                Box(
-                    Modifier.fillMaxSize().background(Libre.colors.red).padding(end = 24.dp),
-                    contentAlignment = Alignment.CenterEnd,
-                ) {
-                    Text("Supprimer", style = Libre.type.bodyStrong, color = Color.White)
+    val offset = remember(key) { Animatable(0f) }
+    val scope = rememberCoroutineScope()
+    var width by remember(key) { mutableFloatStateOf(0f) }
+    Box(
+        Modifier
+            .fillMaxWidth()
+            .onSizeChanged { width = it.width.toFloat() }
+            .pointerInput(key, enabled) {
+                if (!enabled) return@pointerInput
+                detectHorizontalDragGestures(
+                    onDragEnd = {
+                        scope.launch {
+                            if (width > 0f && offset.value < -width * 0.4f) {
+                                offset.animateTo(-width, tween(180))
+                                onDel()
+                            } else {
+                                offset.animateTo(0f, spring(dampingRatio = 0.8f, stiffness = 500f))
+                            }
+                        }
+                    },
+                    onDragCancel = { scope.launch { offset.animateTo(0f) } },
+                ) { change, drag ->
+                    change.consume()
+                    scope.launch { offset.snapTo((offset.value + drag).coerceIn(-width, 0f)) }
                 }
             },
-        ) {
-            Box(Modifier.fillMaxWidth().background(Libre.colors.background)) { content() }
+    ) {
+        if (offset.value < 0f) {
+            Box(
+                Modifier.matchParentSize().background(Libre.colors.red).padding(end = 24.dp),
+                contentAlignment = Alignment.CenterEnd,
+            ) {
+                Text("Supprimer", style = Libre.type.bodyStrong, color = Color.White)
+            }
         }
+        Box(
+            Modifier
+                .fillMaxWidth()
+                .graphicsLayer { translationX = offset.value }
+                .background(Libre.colors.background),
+        ) { content() }
     }
 }
 
