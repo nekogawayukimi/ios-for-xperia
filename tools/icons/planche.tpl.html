@@ -4,7 +4,7 @@
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width,initial-scale=1">
 <title>Icônes Libre Xperia</title>
-<meta name="claude:search" content="Planche d'icônes d'apps originales dans l'esprit iOS pour un launcher Android : dix icônes en carré arrondi, en rendu clair, sombre et teinté. On bascule un téléphone d'aperçu entre les trois rendus et on compare chaque icône en grand. Ressemble à une planche de design d'icônes ou à un écran d'accueil de smartphone.">
+<meta name="claude:search" content="Planche d'icônes d'apps originales dans l'esprit iOS pour un launcher Android : onze icônes en carré arrondi, en rendu clair, sombre et teinté. On bascule un téléphone d'aperçu entre les trois rendus et on compare chaque icône en grand. Ressemble à une planche de design d'icônes ou à un écran d'accueil de smartphone.">
 <link rel="preconnect" href="https://fonts.googleapis.com"><link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
 <link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700&display=swap" rel="stylesheet">
 <style>
@@ -43,7 +43,7 @@ p{margin:0 0 12px;max-width:62ch}
 .dock{margin-top:auto;display:grid;grid-template-columns:repeat(4,minmax(0,1fr));gap:14px;padding:14px;border-radius:30px;background:rgba(255,255,255,.18);backdrop-filter:blur(20px);-webkit-backdrop-filter:blur(20px);box-shadow:inset 0 0 0 1px rgba(255,255,255,.22)}
 .screen.dark .dock,.screen.tinted .dock{background:rgba(255,255,255,.09)}
 .sheet{background:var(--card);border:1px solid var(--line);border-radius:22px;padding:clamp(16px,3vw,30px);overflow-x:auto}
-.rows{display:grid;grid-template-columns:110px repeat(10,minmax(64px,1fr));gap:18px 14px;align-items:center;min-width:900px}
+.rows{display:grid;grid-template-columns:110px repeat(11,minmax(64px,1fr));gap:18px 14px;align-items:center;min-width:980px}
 .rows .lab{font-weight:600;font-size:15px}
 .rows .lab small{display:block;font-weight:400;color:var(--mute);font-size:13px}
 .cell{border-radius:18px;padding:10px;display:grid;place-items:center}
@@ -65,7 +65,7 @@ pre{background:var(--card);border:1px solid var(--line);border-radius:16px;paddi
 <body>
 <section class="band"><div class="wrap hero">
   <div>
-    <h1>Dix icônes pour Libre Xperia, en clair, sombre et teinté</h1>
+    <h1>Onze icônes pour Libre Xperia, en clair, sombre et teinté</h1>
     <p>Des pictogrammes pleins sur des carrés arrondis à coins continus, des dégradés doux et un reflet de verre en haut à gauche. Tout est dessiné pour le projet : aucune forme ni couleur reprise d'Apple.</p>
     <p class="mute">Le rendu sombre est celui par défaut, comme les apps. Le rendu teinté sert aux icônes à thème d'Android 13 et plus, et au style « Teinté » du launcher.</p>
     <div class="seg" role="group" aria-label="Rendu de l'aperçu">
@@ -73,7 +73,7 @@ pre{background:var(--card);border:1px solid var(--line);border-radius:16px;paddi
       <button data-m="light" aria-pressed="false">Clair</button>
       <button data-m="tinted" aria-pressed="false">Teinté</button>
     </div>
-    <div class="facts"><span><b>10</b> icônes</span><span><b>3</b> rendus chacune</span><span>Grille adaptative <b>108 dp</b>, zone sûre <b>66 dp</b></span><span>Vectoriel, aucun PNG</span></div>
+    <div class="facts"><span><b>11</b> icônes</span><span><b>3</b> rendus chacune</span><span>Grille adaptative <b>108 dp</b>, zone sûre <b>66 dp</b></span><span>Vectoriel, aucun PNG</span></div>
   </div>
   <div class="phone"><div class="screen dark" id="scr"><div class="island"></div><div class="time">9:41</div><div class="grid" id="home"></div><div class="dock" id="dock"></div></div></div>
 </div></section>
@@ -110,12 +110,13 @@ const notes = {
   calculator:"Les quatre opérations en carré, le signe égal posé sur une pastille.",
   clock:"Un cadran à dix heures dix avec une trotteuse corail.",
   calendar:"Une page à anneaux avec la grille du mois et le jour du jour en couleur.",
+  privacy:"Un bouclier à serrure, partagé entre lumière et ombre : ce qui reste chez vous.",
   files:"Un dossier à onglet, avec la chemise de derrière en verre."
 };
 const ids = Object.keys(D);
 const ic = (id,m) => `<div class="ic">${D[id][m]}</div>`;
 const scr = document.getElementById('scr');
-const home = ['weather','calendar','clock','files','contacts','calculator','settings','launcher'];
+const home = ['weather','calendar','clock','files','contacts','calculator','settings','privacy','launcher'];
 const dock = ['phone','messages','contacts','files'];
 function paint(m){
   scr.className='screen '+m;

@@ -230,6 +230,17 @@ def icon_files():
     return [El(back, "soft"), El(front)]
 
 
+def icon_privacy():
+    shield = ("M54,28.5c0.6,0,1.2,0.1,1.8,0.3l16.5,5.8c1.6,0.6,2.7,2.1,2.7,3.8v12.8"
+              "c0,13.2-8.3,22.4-19.6,27.3c-0.9,0.4-1.9,0.4-2.8,0"
+              "c-11.3-4.9-19.6-14.1-19.6-27.3v-12.8c0-1.7,1.1-3.2,2.7-3.8l16.5-5.8c0.6-0.2,1.2-0.3,1.8-0.3z")
+    keyhole = "M51,55.2a6,6 0 1,1 6,0l1.5,8.3a1.5,1.5 0 0,1 -1.5,1.7h-6a1.5,1.5 0 0,1 -1.5,-1.7z"
+    half = ("M54,28.5c-0.6,0-1.2,0.1-1.8,0.3l-16.5,5.8c-1.6,0.6-2.7,2.1-2.7,3.8v12.8"
+            "c0,13.2,8.3,22.4,19.6,27.3c0.45,0.2,0.9,0.3,1.4,0.3z")
+    return [El(shield + keyhole, evenodd=True),
+            El(half + keyhole, "accent", evenodd=True, light="#000000", dark="#000000", alpha=0.08, mono_alpha=0, shadow=False)]
+
+
 ICONS = {
     # id: (titre, couleur haut, couleur bas, dégradé du pictogramme sombre, fonction)
     "launcher": ("Libre Xperia", "#6B6BFF", "#A13FE0", ("#B7B4FF", "#8E7BFF"), icon_launcher),
@@ -241,6 +252,7 @@ ICONS = {
     "calculator": ("Calculatrice", "#FFB938", "#F2701E", ("#FFD27A", "#FF9A3C"), icon_calculator),
     "clock": ("Horloge", "#2E3655", "#0E1222", ("#FFFFFF", "#DCE2F2"), icon_clock),
     "calendar": ("Agenda", "#FF6680", "#D81E5B", ("#FFA0B0", "#FF5A7A"), icon_calendar),
+    "privacy": ("Confidentialité", "#5C6CFF", "#1F2A86", ("#B3BCFF", "#7484FF"), icon_privacy),
     "files": ("Fichiers", "#2EDBC8", "#0C86AE", ("#8FF0E2", "#2CC4C9"), icon_files),
 }
 

@@ -60,6 +60,9 @@ enum class LibreApp(
     Calendar("calendar", "Agenda", "fr.librexperia.calendar",
         R.drawable.ic_app_calendar_bg, R.drawable.ic_app_calendar_fg,
         R.drawable.ic_app_calendar_bg_dark, R.drawable.ic_app_calendar_fg_dark, R.drawable.ic_app_calendar_mono),
+    Privacy("privacy", "Confidentialité", "fr.librexperia.privacy",
+        R.drawable.ic_app_privacy_bg, R.drawable.ic_app_privacy_fg,
+        R.drawable.ic_app_privacy_bg_dark, R.drawable.ic_app_privacy_fg_dark, R.drawable.ic_app_privacy_mono),
     Files("files", "Fichiers", "fr.librexperia.files",
         R.drawable.ic_app_files_bg, R.drawable.ic_app_files_fg,
         R.drawable.ic_app_files_bg_dark, R.drawable.ic_app_files_fg_dark, R.drawable.ic_app_files_mono);
