@@ -89,7 +89,7 @@ import kotlin.math.roundToInt
 /** Événements venant de l'activité (bouton Accueil, retour depuis une app). */
 enum class HomeEvent { HomePressed, ReturnedFromApp }
 
-private class LongPressInfo(
+internal class LongPressInfo(
     val item: HomeItem,
     val inDock: Boolean,
     val page: Int,
@@ -198,8 +198,8 @@ fun HomeScreen(prefs: LauncherPrefs, state: HomeState, events: SharedFlow<HomeEv
         }
     }
 
+    fun previewDock(): List<HomeItem> {
         val docked: List<HomeItem> = layout.dock.map { HomeItem.App(it) }
-        val docked = layout.dock.map { HomeItem.App(it) }
         val d = state.drag ?: return docked
         val base = docked.filterNot { it.id == d.item.id }
         return when {
