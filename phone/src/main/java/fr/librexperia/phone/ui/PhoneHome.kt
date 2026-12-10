@@ -169,8 +169,30 @@ private fun TabsContent(
         },
     ) {
         Column(Modifier.fillMaxSize()) {
+            val context = androidx.compose.ui.platform.LocalContext.current
+            // Android 14 : sans l'autorisation « plein écran », un appel reçu écran éteint ne s'affiche pas.
+            val fullScreenOk = androidx.compose.runtime.remember(refreshTick) {
+                android.os.Build.VERSION.SDK_INT < 34 ||
+                    context.getSystemService(android.app.NotificationManager::class.java).canUseFullScreenIntent()
+            }
             if (!isDefaultDialer) {
                 DefaultDialerBanner(onRequestDialerRole)
+            } else if (!fullScreenOk) {
+                DefaultDialerBanner(
+                    onClick = {
+                        runCatching {
+                            context.startActivity(
+                                android.content.Intent(
+                                    android.provider.Settings.ACTION_MANAGE_APP_USE_FULL_SCREEN_INTENT,
+                                    android.net.Uri.fromParts("package", context.packageName, null),
+                                ),
+                            )
+                        }
+                    },
+                    title = "Appels écran éteint",
+                    text = "Autorisez l'affichage plein écran pour répondre quand le téléphone est verrouillé.",
+                    button = "Autoriser",
+                )
             }
             Box(Modifier.weight(1f).clipToBounds()) {
                 when (tab) {
@@ -189,7 +211,12 @@ private fun TabsContent(
 }
 
 @Composable
-private fun DefaultDialerBanner(onClick: () -> Unit) {
+private fun DefaultDialerBanner(
+    onClick: () -> Unit,
+    title: String = "App d'appel par défaut",
+    text: String = "Nécessaire pour recevoir et passer les appels avec Libre Xperia.",
+    button: String = "Activer",
+) {
     Row(
         Modifier
             .statusBarsPadding()
@@ -202,9 +229,9 @@ private fun DefaultDialerBanner(onClick: () -> Unit) {
         horizontalArrangement = Arrangement.spacedBy(12.dp),
     ) {
         Column(Modifier.weight(1f)) {
-            Text("App d'appel par défaut", color = Color.White, style = Libre.type.bodyStrong)
-            Text("Nécessaire pour recevoir et passer les appels avec Libre Xperia.", color = Color.White.copy(alpha = 0.85f), style = Libre.type.footnote)
+            Text(title, color = Color.White, style = Libre.type.bodyStrong)
+            Text(text, color = Color.White.copy(alpha = 0.85f), style = Libre.type.footnote)
         }
-        fr.librexperia.design.GlassPillButton("Activer", onClick = onClick, icon = LibreIcons.Check)
+        fr.librexperia.design.GlassPillButton(button, onClick = onClick, icon = LibreIcons.Check)
     }
 }

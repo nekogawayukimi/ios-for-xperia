@@ -100,6 +100,15 @@ class LockActivity : ComponentActivity() {
         super.onCreate(savedInstanceState)
         setShowWhenLocked(true)
         current = WeakReference(this)
+        // Appel entrant ou en cours : la couche s'efface pour laisser l'écran d'appel au premier plan.
+        val audio = getSystemService(android.media.AudioManager::class.java)
+        if (audio != null) {
+            if (isCallMode(audio.mode)) {
+                finish()
+                return
+            }
+            audio.addOnModeChangedListener(mainExecutor, modeListener)
+        }
         val app = LibreLauncherApp.instance
         setContent {
             LaunchedEffect(Unit) { app.wallpapers.load(app.settings.snapshot.first().wallpaper) }
@@ -125,7 +134,17 @@ class LockActivity : ComponentActivity() {
         runCatching { startActivity(intent.addFlags(Intent.FLAG_ACTIVITY_NEW_TASK)) }
     }
 
+    private val modeListener = android.media.AudioManager.OnModeChangedListener { mode ->
+        if (isCallMode(mode)) finish()
+    }
+
+    private fun isCallMode(mode: Int) = mode == android.media.AudioManager.MODE_RINGTONE ||
+        mode == android.media.AudioManager.MODE_IN_CALL ||
+        mode == android.media.AudioManager.MODE_IN_COMMUNICATION ||
+        mode == android.media.AudioManager.MODE_CALL_SCREENING
+
     override fun onDestroy() {
+        runCatching { getSystemService(android.media.AudioManager::class.java)?.removeOnModeChangedListener(modeListener) }
         if (current?.get() === this) current = null
         super.onDestroy()
     }
