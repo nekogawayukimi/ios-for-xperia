@@ -20,7 +20,7 @@ Références : cahier des charges et maquettes du projet (artifacts claude.ai).
 | `:weather` | `libre-xperia-weather` | Météo (Open-Meteo) + widgets | à venir |
 | `:calculator` | `libre-xperia-calculator` | Calculatrice | à venir |
 | `:clock` | `libre-xperia-clock` | Horloge, alarmes, chrono, minuteurs + widgets | à venir |
-| `:calendar` | `libre-xperia-calendar` | Agenda + widgets | à venir |
+| `:calendar` | `libre-xperia-calendar` | Agenda (CalendarContract) + widgets | ✅ v0.1 |
 | `:files` | `libre-xperia-files` | Fichiers | à venir |
 
 Pile : Kotlin 2.2, Jetpack Compose, minSdk 31, targetSdk/compileSdk 36, arm64.
@@ -48,6 +48,25 @@ Pile : Kotlin 2.2, Jetpack Compose, minSdk 31, targetSdk/compileSdk 36, arm64.
   restauration JSON.
 - Écran de verrouillage (option) : couche au-dessus du verrouillage Android ;
   le code et l'empreinte restent ceux du système.
+
+## Agenda (v0.1)
+
+- Lit et écrit les agendas déjà synchronisés sur le téléphone (Google, Exchange) et les
+  agendas locaux, via `CalendarContract` (autorisations READ/WRITE_CALENDAR).
+- Vues année (zoom sur un mois), mois (points sous les jours chargés, jour courant en
+  rouge, événements du jour choisi), semaine et jour (grille horaire, chevauchements en
+  colonnes, ligne de l'heure actuelle, appui long pour créer), liste « À venir » avec
+  recherche, invitations à accepter, refuser ou « peut-être ».
+- Création et modification : lieu, toute la journée, début et fin (calendrier et roues),
+  répétition (et fin de répétition), agenda, invités, deux alertes, notes. Pour un
+  événement répété : modifier ou supprimer cette occurrence seulement, ou toute la série.
+- Agendas : masquer un agenda (dans l'app et les widgets), créer un agenda local,
+  agenda et alertes par défaut, numéros de semaine, thème sombre par défaut.
+- Widgets 2×2, 4×2 et 4×4 (date du jour et prochains événements), redimensionnables.
+- Ouvre les liens d'événements des autres apps (`content://com.android.calendar/...`)
+  et répond aux demandes « Ajouter à l'agenda ».
+- Rappels : notifications facultatives (désactivées par défaut pour ne pas doubler
+  celles de Google Agenda).
 
 ## Télécharger les APK
 
